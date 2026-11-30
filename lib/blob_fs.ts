@@ -1,8 +1,7 @@
-// Attachment storage on the local filesystem, for a single-server deployment with no Vercel Blob.
+// Attachment storage on the local filesystem.
 // Files live under one root directory at the pathname the app gives them (attachments/<user>/...);
 // every path is resolved and checked to stay inside the root, so a crafted pathname cannot read
-// or write elsewhere. Dependency-free (node:fs only) so it is unit-testable; lib/blob_store.ts
-// decides when to use it.
+// or write elsewhere. Dependency-free (node:fs only); lib/blob_store.ts is its one caller.
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'

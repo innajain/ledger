@@ -194,7 +194,7 @@ Files are stored on the server's disk under `BLOB_FS_DIR` ([`lib/blob_store.ts`]
 
 ### Data Export & Dumps
 
-Four download endpoints, all built on shared collectors in [`app/_utils/db_export.ts`](app/_utils/db_export.ts) and pure, unit-tested builders in `app/_utils/{csv,zip,xlsx,sql_dump}.ts` (no new deps — the ZIP and `.xlsx` OOXML are hand-rolled). Table names and `WHERE` clauses are static literals; the only bound parameter is the user id, so there's no injection surface. The CSV/Excel variants drop the user's `password_hash` (`DEFAULT_EXCLUDED_COLUMNS`); the SQL dumps keep every column so they restore cleanly.
+Four download endpoints, all built on shared collectors in [`app/_utils/db_export.ts`](app/_utils/db_export.ts) and pure builders in `app/_utils/{csv,zip,xlsx,sql_dump}.ts` (no new deps — the ZIP and `.xlsx` OOXML are hand-rolled). Table names and `WHERE` clauses are static literals; the only bound parameter is the user id, so there's no injection surface. The CSV/Excel variants drop the user's `password_hash` (`DEFAULT_EXCLUDED_COLUMNS`); the SQL dumps keep every column so they restore cleanly.
 
 | Endpoint           | Scope                  | Format                                                                                                    | Auth            |
 | ------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------- | --------------- |
@@ -456,7 +456,7 @@ Each `income_expense` head carries an optional `tax_treatment` saying how it cou
 
 A head left **unclassified is excluded and warned about**, never silently treated as zero — classify it before trusting the total.
 
-- `app/_utils/tax_compute.ts` — pure, unit-tested slab / §87A rebate / cess engine. The year's rules are a config constant (`FY_2026_27`), so an annual change is a data edit.
+- `app/_utils/tax_compute.ts` — pure slab / §87A rebate / cess engine. The year's rules are a config constant (`FY_2026_27`), so an annual change is a data edit.
 - `app/_core/tax_core.ts` — the FY rollup, taking an explicit `user_id` so the page and MCP `get_tax_computation` share one implementation. It normalizes each transaction **in full** before filtering line items by effective date (`normalize_line_items` derives the null-remainder leg from the account lines and throws if given a filtered subset).
 - A "project to year end" toggle folds scheduled (`is_future`) transactions in, turning the year-to-date figure into a full-year projection built from the user's own forecast.
 

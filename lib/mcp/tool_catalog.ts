@@ -14,8 +14,6 @@
 //
 // openWorldHint is false throughout: every tool acts on the caller's own ledger,
 // never on an open-ended external domain like the web.
-//
-// Import-free on purpose so the unit test can load it.
 
 export type ToolKind = 'read' | 'write' | 'destructive'
 

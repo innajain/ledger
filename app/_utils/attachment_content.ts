@@ -3,7 +3,7 @@
 // The MCP upload endpoint is reached with a one-time capability token rather
 // than a session, and the uploader declares its own content type up front. A
 // declared type is therefore a claim, not a fact — so before anything lands in
-// blob storage we check the bytes themselves. Pure and unit-tested; the route
+// blob storage we check the bytes themselves. Pure; the route
 // only wires it up.
 
 export const ATTACHMENT_TYPE_BY_EXT: Record<string, string> = {

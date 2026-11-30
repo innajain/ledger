@@ -14,7 +14,7 @@
  * The /tags list computes this same shape in SQL (see `tag_rollup_sql` in
  * `app/_core/tags_core.ts`) rather than pulling every tagged transaction's
  * line items into JS. That query's FILTER clauses mirror this function clause
- * for clause; this is the definition, and the tests below pin it.
+ * for clause; this is the definition.
  */
 export type TagFlowRow = { net: number; is_future: boolean }
 

@@ -33,7 +33,7 @@ export type FutureLineItemRow = {
 // rather than forward-looking: it neither earns a verdict nor updates the running
 // balance later line items are checked against, so callers don't need to pre-filter it
 // out themselves. Sort `line_items` ascending by (effective) datetime — the walk relies
-// on that order. Pure — no DB — so it's unit-testable in isolation.
+// on that order. Pure — no DB.
 export function compute_future_sufficiency(
   current_balances: Map<string, Prisma.Decimal>,
   line_items: FutureLineItemInput[],

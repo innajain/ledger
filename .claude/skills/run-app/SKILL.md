@@ -51,9 +51,6 @@ pnpm exec prisma migrate deploy
 pnpm dlx tsx scripts/seed_sample_user.ts   # user rahul / rahul1234
 ```
 
-`prisma generate` is also what makes `pnpm test` pass — without it 9 test files
-fail on `@/generated/prisma/client`, which looks like a broken suite and is not.
-
 ## 4. Extra fixture data
 
 Two things bite when writing a throwaway seeder:

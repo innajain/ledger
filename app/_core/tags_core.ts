@@ -74,8 +74,8 @@ export async function list_tag_names_core(user_id: string): Promise<{ id: string
 // account lines always carry a quantity and non-rupee account lines a
 // txn_value, so COALESCE(txn_value, quantity) reproduces the normalized book
 // total without reading a single line item. The FILTER clauses mirror
-// summarize_tag_flow (app/_utils/tag_rollup.ts), which is the definition
-// and carries the unit tests; keep the two in step.
+// summarize_tag_flow (app/_utils/tag_rollup.ts), which is the definition;
+// keep the two in step.
 async function tag_rollup_sql(user_id: string) {
   return prisma.$queryRaw<
     { tag_id: string; count: number; future_count: number; inflow: number; outflow: number; last_datetime: Date | null }[]

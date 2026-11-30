@@ -1,7 +1,7 @@
 /**
  * Pure walks over the accounting-head hierarchy — no DB, no cache, just `{id, parent_id}`
  * rows. Kept apart from subtree_value.ts, which is `server-only` because it reaches for
- * Prisma and Redis; these are the parts worth unit-testing on their own.
+ * Prisma and the cache.
  */
 
 type HeadRow = { id: string; parent_id: string | null }

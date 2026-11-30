@@ -8,7 +8,7 @@
 // worth knowing: a password change sets `auth:revoke_before:<uid>` here, and a restart forgets it
 // until the old tokens expire. Single-process only: a second instance would not share it.
 //
-// Dependency-free on purpose so it is unit-testable; lib/cache.ts holds the app's one instance.
+// lib/cache.ts holds the app's one instance.
 
 type Entry = { value: string; expires_at: number | null }
 type Reply = [Error | null, unknown]
