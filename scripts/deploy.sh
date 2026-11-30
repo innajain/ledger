@@ -141,9 +141,7 @@ if [ "$NEW_MIGRATIONS" -gt 0 ] && [ "${MIGRATE:-}" != 1 ]; then
 fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/ledger-deploy.XXXXXX")
-TUNNEL_PID=
 cleanup() {
-  [ -n "$TUNNEL_PID" ] && kill "$TUNNEL_PID" 2>/dev/null || true
   rm -rf "$WORK"
   disconnect
 }
@@ -203,14 +201,13 @@ remote "rm -rf ~/ledger/releases/$SHORT.tmp && mkdir -p ~/ledger/releases/$SHORT
 if [ "$NEW_MIGRATIONS" -gt 0 ]; then
   say "Applying $NEW_MIGRATIONS migration(s) through an SSH tunnel"
   DB_URL=$(remote 'cat ~/secrets/ledger_db_url')
-  ssh "${SSH_OPTS[@]}" -o ControlMaster=no -o ExitOnForwardFailure=yes -N -L 15432:127.0.0.1:5432 "$HOST" &
-  TUNNEL_PID=$!
-  sleep 2
+  # The forward rides on the shared connection: a backgrounded `ssh -N -L` would hand it to the
+  # master and exit at once, so it is added and cancelled with -O instead.
+  ssh "${SSH_OPTS[@]}" -O forward -L 15432:127.0.0.1:5432 "$HOST"
   TUNNELED=$(printf '%s' "$DB_URL" | sed -E 's#@[^/]+/#@host.docker.internal:15432/#')
   docker run --rm --platform linux/arm64 -v "$WORK/src:/app" -w /app -e DATABASE_URL="$TUNNELED" \
     "node:${NODE_VERSION}-bookworm-slim" node node_modules/prisma/build/index.js migrate deploy
-  kill "$TUNNEL_PID"
-  TUNNEL_PID=
+  ssh "${SSH_OPTS[@]}" -O cancel -L 15432:127.0.0.1:5432 "$HOST"
 fi
 
 say "Smoke test: the release on :3100, every main page as the owner"
