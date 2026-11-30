@@ -10,7 +10,6 @@ import { LINE_ITEMS_PAGE } from '@/app/_utils/line_item_paging'
 import { calculate_xirr } from '@/app/_utils/xirr_calculator'
 import { compute_value_timeseries, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
 import { compute_current_value } from '@/app/_utils/compute_current_value'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { NotFound } from '@/app/_components/NotFound'
 
@@ -166,4 +165,4 @@ async function Page({ params }: Props) {
   )
 }
 
-export default profile('/assets/[id]', Page)
+export default Page

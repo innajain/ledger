@@ -1528,7 +1528,7 @@ function register_tools(server: McpServer) {
 }
 
 const handler = createMcpHandler(register_tools, {
-  serverInfo: { name: 'ledger', version: env.VERCEL_GIT_COMMIT_SHA ? `1.0.0+${env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)}` : '1.0.0' },
+  serverInfo: { name: 'ledger', version: env.GIT_COMMIT_SHA ? `1.0.0+${env.GIT_COMMIT_SHA.slice(0, 7)}` : '1.0.0' },
   instructions:
     "This is the user's personal finance ledger (triple-entry bookkeeping). The user categorizes things consistently over time, so don't make the user re-specify details you can infer from their history. " +
     'Before creating or updating a transaction — and whenever the user gives a terse instruction or asks how something should be categorized — call find_similar_transactions (or list_transactions with search + include_line_items) to see how they recorded comparable entries, and reuse the same account, allocation and income/expense heads instead of guessing or asking. ' +

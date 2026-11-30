@@ -7,7 +7,6 @@ import { normalize_txn } from '@/app/_utils/normalize_txn'
 import { get_transaction_status, get_cancellable_links } from '@/app/_utils/links'
 import { convert_future_transaction } from '@/app/_actions/transactions'
 import { tags_for_transaction_core } from '@/app/_core/tags_core'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { NotFound } from '@/app/_components/NotFound'
 
@@ -88,4 +87,4 @@ async function Page({ params }: Props) {
   )
 }
 
-export default profile('/transactions/[id]', Page)
+export default Page

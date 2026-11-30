@@ -9,12 +9,8 @@ import { THEME_COLOR } from './_utils/theme_color'
 import { PrivacyProvider } from './_components/PrivacyProvider'
 import { ToastProvider } from './_components/Toast'
 import { ConfirmProvider } from './_components/Confirm'
-import { WebVitalsReporter } from './_components/WebVitalsReporter'
 import { ServiceWorkerRegistrar } from './_components/ServiceWorkerRegistrar'
 import { ScrollbarAutoHide } from './_components/ScrollbarAutoHide'
-import { DevQueryToaster } from './_components/DevQueryToaster'
-import { PROFILING_ENABLED } from '@/lib/metrics/profile'
-import { DEV_QUERY_TOASTS_ENABLED } from '@/lib/dev/query-bus'
 import './globals.css'
 import Link from 'next/link'
 import { headers } from 'next/headers'
@@ -44,18 +40,6 @@ export const metadata: Metadata = {
   title: {
     default: 'Ledger App',
     template: '%s | Ledger App',
-  },
-  description: 'Professional ledger and asset management system for tracking investments, accounts, and financial transactions',
-  keywords: ['ledger', 'asset management', 'portfolio', 'finance', 'investments', 'accounting'],
-  authors: [{ name: 'Shreyansh Jain', url: 'https://github.com/innajain' }],
-  creator: 'Shreyansh Jain',
-  metadataBase: new URL('https://ledger4-woad.vercel.app/'), // Update with your actual domain
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    title: 'Ledger App',
-    description: 'Track your investments, accounts, and financial transactions',
-    siteName: 'Ledger App',
   },
   robots: {
     index: false,
@@ -102,7 +86,6 @@ export default async function RootLayout({
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} font-sans antialiased bg-paper text-ink`}>
-        {PROFILING_ENABLED && <WebVitalsReporter />}
         <ServiceWorkerRegistrar />
         <ScrollbarAutoHide />
         <ThemeProvider initial={prefs.theme} persist={persist}>
@@ -116,7 +99,6 @@ export default async function RootLayout({
           >
             <ToastProvider>
               <ConfirmProvider>
-                {DEV_QUERY_TOASTS_ENABLED && <DevQueryToaster />}
                 <div className="min-h-screen flex flex-col">
                   <Navbar isLoggedIn={!!user} />
                   {}
@@ -137,14 +119,6 @@ export default async function RootLayout({
                             Shreyansh Jain
                           </Link>
                         </p>
-                        <nav className="flex items-center gap-4 text-sm text-ink-3">
-                          <Link href="/docs" className="hover:underline">
-                            AI connector
-                          </Link>
-                          <Link href="/privacy" className="hover:underline">
-                            Privacy
-                          </Link>
-                        </nav>
                       </div>
                     </div>
                   </footer>

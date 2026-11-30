@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma'
 import { get_current_user, is_current_user_admin } from '@/app/_actions/auth'
 import { delete_asset } from '@/app/_actions/resources'
 import type { Prisma } from '@/generated/prisma/client'
-import { profile } from '@/lib/metrics/profile'
 import { NotFound } from '@/app/_components/NotFound'
 
 async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -42,4 +41,4 @@ async function Page({ params }: { params: Promise<{ id: string }> }) {
   return <ClientPage asset={asset as Prisma.assetGetPayload<Record<string, never>>} parents={parents} deleteAsset={delete_asset} />
 }
 
-export default profile('/assets/[id]/update', Page)
+export default Page

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { attachments_enabled, delete_blobs, put_attachment, read_attachment } from '@/lib/blob_store'
+import { delete_blobs, put_attachment, read_attachment } from '@/lib/blob_store'
 import { prisma } from '@/lib/prisma'
 import { validate_line_items } from '@/app/_utils/validate_line_items'
 import {
@@ -789,8 +789,7 @@ export function register_extra_tools(server: McpServer) {
         )
       const checked = verify_attachment_bytes(body, content_type)
       if (!checked.ok) return error_text(checked.error)
-      if (!attachments_enabled()) return error_text('Blob storage is not configured on this server')
-      const blob = await put_attachment({ user_id: uid, filename: args.filename, body, content_type: checked.content_type })
+      const blob = await put_attachment({ user_id: uid, filename: args.filename, body })
       const att = await prisma.transaction_attachment.create({
         data: {
           transaction_id: tx.id,
@@ -830,8 +829,6 @@ export function register_extra_tools(server: McpServer) {
       const content_type = args.content_type ?? ATTACHMENT_TYPE_BY_EXT[ext]
       if (!content_type || !ALLOWED_ATTACHMENT_TYPES.has(content_type))
         return error_text(`Unsupported attachment type "${content_type ?? ext}" — allowed: ${[...ALLOWED_ATTACHMENT_TYPES].join(', ')}`)
-
-      if (!attachments_enabled()) return error_text('Blob storage is not configured on this server')
 
       const origin = get_origin(extra as ToolExtra)
       if (!origin) return error_text('Could not determine this server origin — use add_attachment for small files instead')

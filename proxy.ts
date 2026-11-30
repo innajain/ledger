@@ -5,12 +5,8 @@ import { env, isDev } from '@/lib/env'
 
 const PUBLIC_PATHS = [
   '/login',
-  '/privacy',
-  '/docs',
   '/favicon.ico',
   '/logo-256.png',
-  '/robots.txt',
-  '/sitemap.xml',
   '/sw.js',
   '/manifest.webmanifest',
   // Fetched while installing the app and by the service worker, possibly signed out.
@@ -28,7 +24,6 @@ const PUBLIC_PATHS = [
   '/.well-known/oauth-authorization-server',
   '/.well-known/oauth-protected-resource',
   '/.well-known/oauth-protected-resource/api/mcp',
-  '/.well-known/openai-apps-challenge',
 ]
 
 const secret = new TextEncoder().encode(env.JWT_SECRET)
@@ -57,23 +52,14 @@ async function verifyToken(token: string): Promise<{ uid: string; username: stri
 }
 
 function buildCsp(nonce: string, formAction = `form-action 'self'`): string {
-  // With BLOB_STORAGE=fs attachments are uploaded through and served from this origin
-  // (/api/upload/fs, /api/files, /api/attachments), so no Vercel Blob host is allowed.
-  const blobSrc =
-    env.BLOB_STORAGE === 'fs'
-      ? ''
-      : env.NEXT_PUBLIC_VERCEL_BLOB_API_URL
-        ? ` ${new URL(env.NEXT_PUBLIC_VERCEL_BLOB_API_URL).origin}`
-        : ' https://vercel.com https://*.blob.vercel-storage.com'
-
   const scriptSrc = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev() ? " 'unsafe-eval'" : ''}`
   return [
     `default-src 'self'`,
     scriptSrc,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data:${blobSrc}`,
+    `img-src 'self' data:`,
     `font-src 'self'`,
-    `connect-src 'self'${blobSrc}`,
+    `connect-src 'self'`,
     `worker-src 'self'`,
     `manifest-src 'self'`,
     `frame-ancestors 'none'`,
@@ -92,8 +78,6 @@ function nextWithSecurity(requestHeaders: Headers, formAction?: string): NextRes
   requestHeaders.set('x-nonce', nonce)
   const res = NextResponse.next({ request: { headers: requestHeaders } })
   res.headers.set('Content-Security-Policy', csp)
-  const requestId = requestHeaders.get('x-request-id')
-  if (requestId) res.headers.set('x-request-id', requestId)
   return res
 }
 
@@ -104,8 +88,6 @@ export async function proxy(request: NextRequest) {
   requestHeaders.delete('x-user-id')
   requestHeaders.delete('x-username')
   requestHeaders.delete('x-token-iat')
-  requestHeaders.delete('x-request-id')
-  requestHeaders.set('x-request-id', crypto.randomUUID())
 
   if (isPublicPath(pathname)) {
     let formAction: string | undefined

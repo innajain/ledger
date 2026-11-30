@@ -1,6 +1,5 @@
 import { prisma } from '@/lib/prisma'
 import { get_current_user } from '@/app/_actions/auth'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { compute_tax_for_fy, serialize_tax_result } from '@/app/_core/tax_core'
 import { current_financial_year, fy_label } from '@/app/_utils/financial_year'
@@ -45,4 +44,4 @@ async function TaxPage({ searchParams }: { searchParams: Promise<{ fy?: string; 
   )
 }
 
-export default profile('/tax', TaxPage)
+export default TaxPage

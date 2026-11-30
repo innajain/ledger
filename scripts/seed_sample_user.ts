@@ -8,8 +8,8 @@ const prisma = new PrismaClient({
 })
 
 const USERNAME = 'rahul'
-// SEED_PASSWORD overrides the well-known default — set it when seeding prod as the
-// connector directories' reviewer account, so the demo login isn't guessable.
+// SEED_PASSWORD overrides the well-known default — set it when seeding a reachable server, so
+// the demo login isn't guessable.
 const PASSWORD = process.env.SEED_PASSWORD || 'rahul1234'
 const UPI_ID = 'rahul.verma@okhdfcbank'
 

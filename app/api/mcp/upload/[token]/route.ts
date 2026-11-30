@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { attachments_enabled, put_attachment } from '@/lib/blob_store'
+import { put_attachment } from '@/lib/blob_store'
 import { prisma } from '@/lib/prisma'
 import { rate_limit } from '@/lib/rate_limit'
 import { audit, logger } from '@/lib/logger'
@@ -60,12 +60,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ toke
       return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
     }
 
-    if (!attachments_enabled()) {
-      await release_upload_grant(grant.id)
-      return NextResponse.json({ error: 'Blob storage is not configured on this server' }, { status: 500 })
-    }
-
-    const blob = await put_attachment({ user_id: grant.user_id, filename: grant.filename, body, content_type: checked.content_type })
+    const blob = await put_attachment({ user_id: grant.user_id, filename: grant.filename, body })
 
     const att = await prisma.transaction_attachment.create({
       data: {

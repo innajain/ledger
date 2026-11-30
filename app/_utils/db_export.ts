@@ -67,9 +67,6 @@ const FULL_TABLE_ORDER = [
   'transaction_tag_member',
   'transaction_attachment',
   'transaction_link',
-  'server_metric',
-  'slow_query',
-  'web_vital',
   '_prisma_migrations',
 ]
 

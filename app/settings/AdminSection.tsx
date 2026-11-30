@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useToast } from '@/app/_components/Toast'
 import { Button, buttonClasses } from '@/app/_components/Button'
 import { useConfirm } from '@/app/_components/Confirm'
-import { flush_redis } from './flush'
+import { flush_cache } from './flush'
 import { validate_all_txns, type InvalidTxn } from './validate_all_txns'
 import { SectionHeading } from './SectionHeading'
 
@@ -16,17 +16,17 @@ export function AdminSection() {
   const [validating, setValidating] = useState(false)
   const [invalid, setInvalid] = useState<InvalidTxn[] | null>(null)
 
-  async function handleFlushRedis() {
+  async function handleFlushCache() {
     const ok = await confirm({
-      title: 'Flush the Redis cache?',
+      title: 'Flush the cache?',
       message: 'Cached prices and balances will be recomputed on next use.',
       confirmLabel: 'Flush cache',
     })
     if (!ok) return
     setFlushing(true)
     try {
-      const res = await flush_redis()
-      if (res.success) showToast(res.message ?? 'Redis cache flushed', 'success')
+      const res = await flush_cache()
+      if (res.success) showToast(res.message ?? 'Cache flushed', 'success')
       else showToast(res.message ?? "Couldn't flush the cache", 'error')
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : String(err), 'error')
@@ -58,12 +58,12 @@ export function AdminSection() {
         <div className="sheet p-4 sm:p-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <h3 className="text-lg font-semibold text-ink">Flush Redis cache</h3>
+              <h3 className="text-lg font-semibold text-ink">Flush cache</h3>
               <p className="text-sm text-ink-2 mt-1">
                 Clears every cached price, balance, and chart series. Next page render will rebuild from source.
               </p>
             </div>
-            <Button variant="secondary" className="shrink-0" onClick={handleFlushRedis} disabled={flushing}>
+            <Button variant="secondary" className="shrink-0" onClick={handleFlushCache} disabled={flushing}>
               {flushing ? 'Flushing…' : 'Flush cache'}
             </Button>
           </div>

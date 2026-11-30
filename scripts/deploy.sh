@@ -171,8 +171,6 @@ say "Building $SHORT in node:$NODE_VERSION${BUN_VERSION:+ with Bun $BUN_VERSION}
   # connects or signs anything, and the real values are read from ~/ledger/.env at runtime.
   echo DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
   echo JWT_SECRET=build-time-placeholder
-  echo CACHE_DRIVER=memory
-  echo BLOB_STORAGE=fs
 } >"$WORK/build.env"
 build_release() {
   docker run --rm --platform linux/arm64 \
@@ -194,7 +192,7 @@ cp -R "$WORK/src/public" "$OUT/public"
 echo "$SHA" >"$OUT/REVISION"
 # The release's own env tags MCP serverInfo and logs with the commit. Next also
 # loads the shared secrets from .env.
-echo "VERCEL_GIT_COMMIT_SHA=$SHA" >"$OUT/.env.production"
+echo "GIT_COMMIT_SHA=$SHA" >"$OUT/.env.production"
 ln -sfn ../../.env "$OUT/.env"
 # macOS tar would otherwise add AppleDouble ._* files and xattrs the server's tar warns on.
 COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -C "$OUT" -czf "$WORK/release.tgz" .

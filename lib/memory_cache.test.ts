@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { MemoryRedis } from './memory_redis'
+import { MemoryCache } from './memory_cache'
 
 function make() {
   let t = 1_000_000
-  const r = new MemoryRedis(() => t, 0)
+  const r = new MemoryCache(() => t, 0)
   return { r, advance: (s: number) => (t += s * 1000) }
 }
 
-describe('MemoryRedis', () => {
+describe('MemoryCache', () => {
   it('gets, sets and deletes', async () => {
     const { r } = make()
     expect(await r.get('a')).toBeNull()

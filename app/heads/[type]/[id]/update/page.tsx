@@ -4,7 +4,6 @@ import { get_current_user } from '@/app/_actions/auth'
 import { delete_account } from '@/app/_actions/resources'
 import { UpdateHeadForm } from '@/app/_components/HeadForm'
 import { HEAD_CONFIG, headBasePath, isHeadType } from '../../head_config'
-import { profile } from '@/lib/metrics/profile'
 import { NotFound } from '@/app/_components/NotFound'
 
 type Props = { params: Promise<{ type: string; id: string }> }
@@ -46,4 +45,4 @@ async function Page({ params }: Props) {
   return <UpdateHeadForm head={head} parents={parents} headType={type} deleteHead={delete_account} linkedUsername={linkedUsername} />
 }
 
-export default profile('/heads/[type]/[id]/update', Page)
+export default Page

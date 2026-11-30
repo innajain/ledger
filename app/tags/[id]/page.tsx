@@ -2,7 +2,6 @@ import { cache } from 'react'
 import type { Metadata } from 'next'
 import { get_current_user } from '@/app/_actions/auth'
 import { get_transaction_tag_core } from '@/app/_core/tags_core'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { NotFound } from '@/app/_components/NotFound'
 import ClientPage from './ClientPage'
@@ -41,4 +40,4 @@ async function Page({ params }: Props) {
   )
 }
 
-export default profile('/tags/[id]', Page)
+export default Page

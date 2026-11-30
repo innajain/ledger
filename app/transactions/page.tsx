@@ -10,7 +10,6 @@ import { USER_TIMEZONE } from '@/lib/config'
 
 import { get_transaction_templates } from '@/app/_actions/templates'
 import { list_tag_names_core, tags_for_transactions_core } from '@/app/_core/tags_core'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 
 function istDayStart(dateStr: string, addDays = 0): Date {
@@ -327,4 +326,4 @@ async function Page({
   )
 }
 
-export default profile('/transactions', Page)
+export default Page

@@ -7,7 +7,6 @@ import type { Metadata } from 'next'
 import { get_or_compute_balances } from '../_actions/compute_balances'
 import { value_balance_entry } from '../_utils/head_value'
 import { calculate_xirr } from '../_utils/xirr_calculator'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 
 export const dynamic = 'force-dynamic'
@@ -111,4 +110,4 @@ async function Page() {
   )
 }
 
-export default profile('/assets', Page)
+export default Page

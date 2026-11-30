@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { logger } from '@/lib/logger'
 import { compute_balances_core } from '@/app/_core/balances_core'
 import { get_prices_for_assets } from '@/app/_utils/price_fetcher'
@@ -102,7 +102,7 @@ export async function compute_xirr_for_accounts(user_id: string, account_ids: st
   const cacheKey = cashflow_cache_key(user_id, account_ids)
   let version = 0
   try {
-    const [versionRaw, cachedRaw] = await redis.mget(cashflows_version_key(user_id), cacheKey)
+    const [versionRaw, cachedRaw] = await cache.mget(cashflows_version_key(user_id), cacheKey)
     version = versionRaw ? parseInt(versionRaw, 10) : 0
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw) as CachedCashflows
@@ -121,7 +121,7 @@ export async function compute_xirr_for_accounts(user_id: string, account_ids: st
         version,
         cashflows: cashflows.map(c => ({ amount: c.amount, when: c.when.toISOString() })),
       }
-      await redis.setex(cacheKey, CASHFLOW_CACHE_TTL, JSON.stringify(payload))
+      await cache.setex(cacheKey, CASHFLOW_CACHE_TTL, JSON.stringify(payload))
     } catch (err) {
       logger.warn({ err }, 'xirr cashflow cache write failed')
     }

@@ -26,13 +26,11 @@ export default function ClientPage({
   assets,
   defaults,
   tags = [],
-  attachmentsEnabled = false,
 }: {
   accounts: { id: string; name: string; type: string }[]
   assets: { id: string; name: string; type: asset_type }[]
   defaults: LineItemDefaults
   tags?: TagOption[]
-  attachmentsEnabled?: boolean
 }) {
   function toLocalDateTimeInputValue(d: Date | string) {
     const dt = typeof d === 'string' ? new Date(d) : d
@@ -349,12 +347,10 @@ export default function ClientPage({
               </p>
             </div>
 
-            {attachmentsEnabled && (
-              <div>
-                <span className="block text-sm font-medium text-ink-2 mb-2">Attachments</span>
-                <AttachmentUpload onPendingChange={setPendingAttachments} />
-              </div>
-            )}
+            <div>
+              <span className="block text-sm font-medium text-ink-2 mb-2">Attachments</span>
+              <AttachmentUpload onPendingChange={setPendingAttachments} />
+            </div>
 
             <div>
               <label htmlFor={`${uid}-is-future`} className="flex items-start gap-3 cursor-pointer rounded-lg border border-rule bg-sunken p-4">

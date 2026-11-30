@@ -49,6 +49,5 @@ jobs:
       - name: Production build
         env:
           JWT_SECRET: ci-build-placeholder
-          CACHE_DRIVER: memory
           NEXT_TELEMETRY_DISABLED: '1'
         run: pnpm build

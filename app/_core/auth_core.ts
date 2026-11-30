@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { env } from '@/lib/env'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { ActionResult, ok, err } from '@/app/_actions/_result'
 import { reportActionError } from '@/lib/action_error'
 import { audit } from '@/lib/logger'
@@ -58,7 +58,7 @@ const ChangeUsernameSchema = z.object({ new_username: UsernameSchema, password: 
 export const revoke_key = (uid: string) => `auth:revoke_before:${uid}`
 
 export async function revoke_sessions_before(uid: string, when_seconds: number): Promise<void> {
-  await redis.setex(revoke_key(uid), JWT_EXPIRY_SECONDS, String(when_seconds))
+  await cache.setex(revoke_key(uid), JWT_EXPIRY_SECONDS, String(when_seconds))
 }
 
 export async function sign_up_core(payload: { username: string; password: string }): Promise<ActionResult<{ id: string; username: string }>> {

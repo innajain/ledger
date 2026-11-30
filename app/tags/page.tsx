@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { get_current_user } from '@/app/_actions/auth'
 import { list_transaction_tags_core } from '@/app/_core/tags_core'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import ClientPage from './ClientPage'
 
@@ -27,4 +26,4 @@ async function Page() {
   )
 }
 
-export default profile('/tags', Page)
+export default Page

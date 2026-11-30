@@ -1,7 +1,6 @@
 import ClientPage from './ClientPage'
 import { get_current_user } from '@/app/_actions/auth'
 import type { Metadata } from 'next'
-import { profile } from '@/lib/metrics/profile'
 
 export const metadata: Metadata = {
   title: 'Login',
@@ -13,4 +12,4 @@ async function Page() {
   return <ClientPage user={user} />
 }
 
-export default profile('/login', Page)
+export default Page

@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   logging: { serverFunctions: false },
 
   // Keep these server dependencies external to the server bundle.
-  serverExternalPackages: ['ioredis', 'pino', 'yahoo-finance2', 'web-push'],
+  serverExternalPackages: ['pino', 'yahoo-finance2', 'web-push'],
 
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
       ['/allocations', '/heads/allocation'],
       ['/income_expenses', '/heads/income_expense'],
     ]
-    // 308s so browsers and the CDN cache the legacy routes instead of re-resolving each visit.
+    // 308s so browsers cache the legacy routes instead of re-resolving each visit.
     return families.flatMap(([from, to]) => [
       { source: from, destination: to, permanent: true },
       { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },

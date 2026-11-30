@@ -8,7 +8,7 @@ import type { user } from '@/generated/prisma/client'
 import { z } from 'zod'
 import { ActionError, ActionResult, ok, err } from './_result'
 import { rate_limit } from '@/lib/rate_limit'
-import { redis } from '@/lib/redis'
+import { cache as kv } from '@/lib/cache'
 import { audit, auditRef, logger } from '@/lib/logger'
 import { reportUnexpectedError } from '@/lib/action_error'
 import {
@@ -41,7 +41,7 @@ const AuthSchema = z.object({
 const is_token_revoked = cache(async (uid: string, iat: number | undefined): Promise<boolean> => {
   if (!iat) return false
   try {
-    const cutoff = await redis.get(revoke_key(uid))
+    const cutoff = await kv.get(revoke_key(uid))
     return cutoff !== null && iat < Number(cutoff)
   } catch (error) {
     logger.warn(

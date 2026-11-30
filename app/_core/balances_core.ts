@@ -1,7 +1,7 @@
 import { Prisma } from '@/generated/prisma/client'
 import type { accounting_head_type } from '@/generated/prisma/enums'
 import { prisma } from '@/lib/prisma'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { normalize_line_items } from '@/app/_utils/normalize_txn'
 import { NOT_FUTURE } from '@/app/_utils/future_txn'
 import { invalidate_timeseries, type TouchedEntities } from '@/app/_utils/value_timeseries'
@@ -14,13 +14,13 @@ export type BalanceMaps = {
 }
 
 export async function invalidate_balances(user_id: string, touched?: TouchedEntities): Promise<void> {
-  await Promise.all([redis.del(balance_cache_key(user_id)), invalidate_timeseries(user_id, touched)])
+  await Promise.all([cache.del(balance_cache_key(user_id)), invalidate_timeseries(user_id, touched)])
 }
 
 export async function compute_balances_core(user_id: string, invalidate_cache = false): Promise<BalanceMaps> {
   const cache_key = balance_cache_key(user_id)
 
-  const cached = invalidate_cache ? null : await redis.get(cache_key)
+  const cached = invalidate_cache ? null : await cache.get(cache_key)
   if (cached) {
     const parsed = JSON.parse(cached)
     const accountsToAssets = new Map<string, Map<string, { qty: number; txn_value: number }>>(
@@ -113,7 +113,7 @@ export async function compute_balances_core(user_id: string, invalidate_cache = 
     )
   }
 
-  await redis.setex(
+  await cache.setex(
     cache_key,
     5 * 24 * 60 * 60,
     JSON.stringify({

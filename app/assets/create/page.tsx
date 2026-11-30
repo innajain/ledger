@@ -1,7 +1,6 @@
 import ClientPage from './ClientPage'
 import { prisma } from '@/lib/prisma'
 import { is_current_user_admin } from '@/app/_actions/auth'
-import { profile } from '@/lib/metrics/profile'
 
 async function Page() {
   if (!(await is_current_user_admin())) {
@@ -22,4 +21,4 @@ async function Page() {
   return <ClientPage parents={parents} />
 }
 
-export default profile('/assets/create', Page)
+export default Page

@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma'
 import { get_current_user } from '@/app/_actions/auth'
 import { CreateHeadForm } from '@/app/_components/HeadForm'
 import { isHeadType } from '../head_config'
-import { profile } from '@/lib/metrics/profile'
 
 type Props = { params: Promise<{ type: string }> }
 
@@ -24,4 +23,4 @@ async function Page({ params }: Props) {
   return <CreateHeadForm parents={parents} headType={type} />
 }
 
-export default profile('/heads/[type]/create', Page)
+export default Page

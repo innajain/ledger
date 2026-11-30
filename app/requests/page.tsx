@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma'
 import { get_current_user_id } from '@/app/_actions/auth'
 import { get_line_item_defaults } from '@/app/_actions/preferences'
 import { get_inbox, get_outbox } from '@/app/_utils/links'
-import { profile } from '@/lib/metrics/profile'
 import type { Metadata } from 'next'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 
@@ -36,4 +35,4 @@ async function Page() {
   return <ClientPage items={items} outbox={outbox} accounts={accounts} defaultAccountId={defaultAccountId} />
 }
 
-export default profile('/requests', Page)
+export default Page

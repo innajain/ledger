@@ -1,28 +1,36 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { NextRequest, NextResponse } from 'next/server'
-import { get_current_user } from '@/app/_actions/auth'
+import { get_current_user_id } from '@/app/_actions/auth'
+import { put_attachment } from '@/lib/blob_store'
+import { content_type_for_filename, verify_attachment_bytes, MAX_ATTACHMENT_BYTES } from '@/app/_utils/attachment_content'
+import { rate_limit } from '@/lib/rate_limit'
 import { reportUnexpectedError } from '@/lib/action_error'
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'application/pdf', 'text/plain', 'application/json']
-
+// POST /api/upload?filename=<name> with the file as the raw body.
+//
+// The browser's way to attach a file: the bytes come through this server and land on its disk.
+// Same rules as the MCP upload: the bytes decide the type, not the claim.
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const user = await get_current_user()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const user_id = await get_current_user_id()
+  if (!user_id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await rate_limit(`attach_upload:${user_id}`, 60, 60)))
+    return NextResponse.json({ error: 'Too many uploads — try again shortly' }, { status: 429 })
 
-  const body = (await req.json()) as HandleUploadBody
+  const filename = req.nextUrl.searchParams.get('filename')?.trim() || 'file'
+  const header_type = (req.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+  // Browsers leave File.type empty for some formats (HEIC); fall back to the extension.
+  const declared = header_type && header_type !== 'application/octet-stream' ? header_type : (content_type_for_filename(filename) ?? header_type)
+
+  if (Number(req.headers.get('content-length') ?? '0') > MAX_ATTACHMENT_BYTES)
+    return NextResponse.json({ error: 'Attachment too large (max 10 MB)' }, { status: 413 })
 
   try {
-    const jsonResponse = await handleUpload({
-      body,
-      request: req,
-      onBeforeGenerateToken: async () => ({
-        allowedContentTypes: ALLOWED_TYPES,
-        maximumSizeInBytes: 10 * 1024 * 1024,
-      }),
-    })
-    return NextResponse.json(jsonResponse)
+    const body = Buffer.from(await req.arrayBuffer())
+    const checked = verify_attachment_bytes(body, declared)
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: checked.error.includes('too large') ? 413 : 400 })
+    const stored = await put_attachment({ user_id, filename, body })
+    return NextResponse.json({ url: stored.url, pathname: stored.pathname, content_type: checked.content_type, size: body.length })
   } catch (e) {
     reportUnexpectedError(e, { action: 'attachment.upload', route: '/api/upload', entity: 'attachment' })
-    return NextResponse.json({ error: 'Upload failed' }, { status: 400 })
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
   }
 }

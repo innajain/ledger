@@ -3,7 +3,7 @@ import yahooFinance from 'yahoo-finance2'
 import { parse } from 'date-fns'
 import { fromZonedTime } from 'date-fns-tz'
 import { get_indian_date_from_date_obj, get_date_obj_from_indian_date } from './date'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { prisma } from '@/lib/prisma'
 import { USER_TIMEZONE } from '@/lib/config'
 import { logger } from '@/lib/logger'
@@ -39,14 +39,14 @@ async function fetch_and_cache_etf_quote(symbol: string): Promise<{ date: Date; 
     date = fromZonedTime(date, USER_TIMEZONE)
     const priceData = { price: result.regularMarketPrice!, date }
 
-    await redis.setex(cacheKey, ETF_SPOT_TTL, JSON.stringify(priceData))
+    await cache.setex(cacheKey, ETF_SPOT_TTL, JSON.stringify(priceData))
 
     return { date, close: result.regularMarketPrice as number }
   } catch (err) {
     logger.error({ err, symbol }, 'Error fetching latest price')
     // Negative-cache briefly so a dead symbol doesn't cost a Yahoo call per page load.
     try {
-      await redis.setex(cacheKey, ETF_SPOT_NEGATIVE_TTL, 'null')
+      await cache.setex(cacheKey, ETF_SPOT_NEGATIVE_TTL, 'null')
     } catch {}
     return null
   }
@@ -56,7 +56,7 @@ export async function get_latest_etf_or_shares_price(symbol: string) {
   const cacheKey = `price:etf:${symbol}`
 
   try {
-    const cached = await redis.get(cacheKey)
+    const cached = await cache.get(cacheKey)
     if (cached) {
       if (cached === 'null') return null
       const data = JSON.parse(cached) as PriceData
@@ -121,7 +121,7 @@ export async function sync_nav() {
   if (rows.length === 0) throw new Error(`AMFI NAV parse yielded no rows (${text.length} bytes, ${skipped} skipped)`)
   if (skipped > 0) logger.warn({ skipped, parsed: rows.length }, 'Skipped malformed rows in AMFI NAV feed')
 
-  let pipeline = redis.pipeline()
+  let pipeline = cache.pipeline()
   let count = 0
   let queuedCount = 0
 
@@ -149,7 +149,7 @@ export async function sync_nav() {
 
     if (queuedCount >= 1000) {
       await pipeline.exec()
-      pipeline = redis.pipeline()
+      pipeline = cache.pipeline()
       queuedCount = 0
     }
   }
@@ -166,7 +166,7 @@ export async function get_nav({ code }: { code: string }): Promise<NAVData | nul
   const cacheKey = `price:nav:${code}`
 
   try {
-    const cached = await redis.get(cacheKey)
+    const cached = await cache.get(cacheKey)
     if (cached) {
       if (cached === 'null') return null
       const data = JSON.parse(cached) as NAVData
@@ -183,12 +183,12 @@ export async function get_nav({ code }: { code: string }): Promise<NAVData | nul
       }
       await syncPromise
 
-      const cachedRetry = await redis.get(cacheKey)
+      const cachedRetry = await cache.get(cacheKey)
       if (cachedRetry && cachedRetry !== 'null') {
         const data = JSON.parse(cachedRetry) as NAVData
         return { ...data, date: new Date(data.date) }
       } else {
-        await redis.setex(cacheKey, 60 * 60, 'null')
+        await cache.setex(cacheKey, 60 * 60, 'null')
       }
     } catch (retryError) {
       logger.error({ err: retryError, code }, 'Failed to run sync_nav manually')
@@ -231,9 +231,9 @@ export async function get_prices_for_assets(
   if (cacheable.length > 0) {
     let values: (string | null)[] = []
     try {
-      values = await redis.mget(...cacheable.map(c => c.redisKey))
+      values = await cache.mget(...cacheable.map(c => c.redisKey))
     } catch (err) {
-      logger.error({ err }, 'redis.mget failed in get_prices_for_assets; falling back per-key')
+      logger.error({ err }, 'cache.mget failed in get_prices_for_assets; falling back per-key')
       values = cacheable.map(() => null)
     }
 

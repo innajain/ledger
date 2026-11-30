@@ -4,7 +4,6 @@ import { prisma } from '@/lib/prisma'
 import { get_current_user_id } from '@/app/_actions/auth'
 import { get_line_item_defaults } from '@/app/_actions/preferences'
 import { get_editor_context } from '@/app/_utils/links'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 
 export const dynamic = 'force-dynamic'
@@ -68,4 +67,4 @@ async function Page({ params }: { params: Promise<{ id: string }> }) {
   return <ClientPage ctx={ctx} accounts={accounts} assets={assets} defaults={defaults} />
 }
 
-export default profile('/requests/[id]', Page)
+export default Page

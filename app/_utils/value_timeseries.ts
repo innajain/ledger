@@ -1,5 +1,5 @@
 import 'server-only'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { prisma } from '@/lib/prisma'
 import { get_ancestor_head_ids } from './head_tree'
 import { logger } from '@/lib/logger'
@@ -57,7 +57,7 @@ async function with_ancestors(user_id: string, head_ids: Iterable<string>): Prom
 export async function invalidate_timeseries(user_id: string, touched?: TouchedEntities): Promise<void> {
   // The cashflows version backs the home-page XIRR cashflow cache, which is keyed by a
   // subtree of account heads we can't enumerate here — always bump it.
-  const ops: Promise<unknown>[] = [redis.incr(CASHFLOWS_VERSION_KEY(user_id))]
+  const ops: Promise<unknown>[] = [cache.incr(CASHFLOWS_VERSION_KEY(user_id))]
   if (touched) {
     // Scoped: DEL just the frozen series the write could have changed. A head id is
     // deleted under both kinds since we don't know its type here, and under both the
@@ -75,11 +75,11 @@ export async function invalidate_timeseries(user_id: string, touched?: TouchedEn
         }
       }
       for (const a of touched.asset_ids) keys.push(FROZEN_KEY(user_id, 'asset', a))
-      if (keys.length > 0) ops.push(redis.del(...keys))
+      if (keys.length > 0) ops.push(cache.del(...keys))
     }
   } else {
     // Coarse fallback: version bump invalidates every frozen series for the user.
-    ops.push(redis.incr(VERSION_KEY(user_id)))
+    ops.push(cache.incr(VERSION_KEY(user_id)))
   }
   await Promise.all(ops)
 }
@@ -119,7 +119,7 @@ export async function compute_value_timeseries(
 
   try {
     const cacheKey = FROZEN_KEY(user_id, filter.kind, entity_id_for_filter(filter))
-    const [versionRaw, cachedRaw] = await redis.mget(VERSION_KEY(user_id), cacheKey)
+    const [versionRaw, cachedRaw] = await cache.mget(VERSION_KEY(user_id), cacheKey)
     const version = versionRaw ? parseInt(versionRaw, 10) : 0
 
     const todayKey = ist_date_key(new Date())
@@ -141,7 +141,7 @@ export async function compute_value_timeseries(
               upToDate: allPoints[allPoints.length - 2].date,
               points: allPoints.slice(0, -1),
             }
-            await redis.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
+            await cache.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
           }
           return allPoints
         }
@@ -158,7 +158,7 @@ export async function compute_value_timeseries(
           points: allPoints.slice(0, -1),
         }
 
-        await redis.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
+        await cache.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
       }
     }
     return allPoints

@@ -3,7 +3,6 @@ import { get_current_user, get_current_user_row } from '@/app/_actions/auth'
 import { get_line_item_defaults } from '@/app/_actions/preferences'
 import { prisma } from '@/lib/prisma'
 import ClientPage from './ClientPage'
-import { profile } from '@/lib/metrics/profile'
 
 export const metadata = {
   title: 'Settings',
@@ -55,4 +54,4 @@ async function SettingsPage() {
   )
 }
 
-export default profile('/settings', SettingsPage)
+export default SettingsPage

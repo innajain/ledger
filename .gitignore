@@ -34,9 +34,6 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
@@ -50,3 +47,6 @@ next-env.d.ts
 
 # A local copy of .claude/skills for other agents; .claude/skills/ is the source.
 .agents/
+
+# attachments stored on disk in dev (BLOB_FS_DIR)
+/.data

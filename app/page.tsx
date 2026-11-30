@@ -16,7 +16,6 @@ import type { AssetBalance } from '@/app/_utils/home_networth_series'
 import type { HomeUpcomingTransaction } from '@/app/_components/HomeUpcomingTransactions'
 import type { HomeRequest } from '@/app/_components/HomeRequests'
 import type { HomeRecentTransaction } from '@/app/_components/HomeRecentTransactions'
-import { profile } from '@/lib/metrics/profile'
 
 const UPCOMING_TRANSACTION_COUNT = 15
 const RECENT_TRANSACTION_COUNT = 10
@@ -232,4 +231,4 @@ async function Home() {
   )
 }
 
-export default profile('/', Home)
+export default Home

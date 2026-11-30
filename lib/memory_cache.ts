@@ -1,19 +1,20 @@
-// In-process stand-in for the slice of ioredis the app uses (get, mget, set with EX/PX/NX, setex,
-// del, incr, ping, flushall, pipeline), for a single-process deployment with no Redis server.
+// The app's cache and counter store, in process memory, with the slice of the Redis command set
+// the app uses (get, mget, set with EX/PX/NX/XX, setex, del, incr, ping, flushall, pipeline) —
+// the app was written against Redis, and these are still the right primitives.
 //
-// It is a cache and a counter store, nothing more: every key the app writes here can be recomputed
-// (balances, price caches, the time-series version counters) or is short-lived (rate-limit windows,
-// the session revocation marker, which carries a TTL equal to the token lifetime). A restart
-// therefore only costs a cold cache, with one exception worth knowing: a password change sets
-// `auth:revoke_before:<uid>` here, and a restart forgets it until the old tokens expire.
+// Every key the app writes here can be recomputed (balances, price caches, the time-series version
+// counters) or is short-lived (rate-limit windows, the session revocation marker, which carries a
+// TTL equal to the token lifetime). A restart therefore only costs a cold cache, with one exception
+// worth knowing: a password change sets `auth:revoke_before:<uid>` here, and a restart forgets it
+// until the old tokens expire. Single-process only: a second instance would not share it.
 //
-// Dependency-free on purpose so it is unit-testable; lib/redis.ts decides when to use it.
+// Dependency-free on purpose so it is unit-testable; lib/cache.ts holds the app's one instance.
 
 type Entry = { value: string; expires_at: number | null }
 type Reply = [Error | null, unknown]
 export type MemoryStore = Map<string, Entry>
 
-export class MemoryRedis {
+export class MemoryCache {
   // `store` is injectable so several instances (Next can load a module once per bundle) can share
   // one underlying map; each instance still gets its own method wrappers.
   constructor(
@@ -41,10 +42,6 @@ export class MemoryRedis {
     return e
   }
 
-  on(): this {
-    return this
-  }
-
   async get(key: string): Promise<string | null> {
     return this.live(key)?.value ?? null
   }
@@ -53,7 +50,7 @@ export class MemoryRedis {
     return keys.flat().map(k => this.live(k)?.value ?? null)
   }
 
-  // set(key, value, 'EX', seconds | 'PX', ms, 'NX' | 'XX') — the options the app and ioredis callers use.
+  // set(key, value, 'EX', seconds | 'PX', ms, 'NX' | 'XX') — the options the app uses.
   async set(key: string, value: string | number, ...args: (string | number)[]): Promise<'OK' | null> {
     let expires_at: number | null = null
     let nx = false
@@ -64,7 +61,7 @@ export class MemoryRedis {
       else if (a === 'PX') expires_at = this.now() + Number(args[++i])
       else if (a === 'NX') nx = true
       else if (a === 'XX') xx = true
-      else throw new Error(`MemoryRedis: unsupported SET option ${a}`)
+      else throw new Error(`MemoryCache: unsupported SET option ${a}`)
     }
     const exists = this.live(key) !== undefined
     if ((nx && exists) || (xx && !exists)) return null
@@ -107,11 +104,11 @@ export class MemoryRedis {
   }
 }
 
-// Runs its commands in order, like a Redis pipeline, and resolves to ioredis's [[err, result], ...].
+// Runs its commands in order, like a Redis pipeline, and resolves to [[err, result], ...].
 class MemoryPipeline {
   private ops: (() => Promise<unknown>)[] = []
 
-  constructor(private r: MemoryRedis) {}
+  constructor(private r: MemoryCache) {}
 
   set(key: string, value: string | number, ...args: (string | number)[]): this {
     this.ops.push(() => this.r.set(key, value, ...args))

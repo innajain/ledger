@@ -9,7 +9,6 @@ import { get_or_compute_balances } from '@/app/_actions/compute_balances'
 import { period_balances_core } from '@/app/_core/balances_core'
 import { current_financial_year, financial_year_window, fy_label } from '@/app/_utils/financial_year'
 import { compute_head_value } from '@/app/_utils/head_value'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 
 export const dynamic = 'force-dynamic'
@@ -75,4 +74,4 @@ async function Page({ params, searchParams }: Props) {
   )
 }
 
-export default profile('/heads/[type]', Page)
+export default Page

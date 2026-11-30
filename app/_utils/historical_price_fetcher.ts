@@ -1,7 +1,7 @@
 import 'server-only'
 import yahooFinance from 'yahoo-finance2'
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
-import { redis } from '@/lib/redis'
+import { cache } from '@/lib/cache'
 import { USER_TIMEZONE } from '@/lib/config'
 import { logger } from '@/lib/logger'
 import { asset_type } from '@/generated/prisma/client'
@@ -37,7 +37,7 @@ const inFlightEtfHistory = new Map<string, Promise<Map<string, number>>>()
 
 async function get_isin_to_scheme_code_map(): Promise<Record<string, string>> {
   const cacheKey = 'amfi:isin_to_scheme_code'
-  const cached = await redis.get(cacheKey)
+  const cached = await cache.get(cacheKey)
   if (cached) return JSON.parse(cached) as Record<string, string>
 
   const existing = inFlightSchemeMap.get(cacheKey)
@@ -54,7 +54,7 @@ async function get_isin_to_scheme_code_map(): Promise<Record<string, string>> {
       if (row.isin_growth) map[row.isin_growth] = row.scheme_code
       if (row.isin_reinvestment) map[row.isin_reinvestment] = row.scheme_code
     }
-    await redis.setex(cacheKey, SCHEME_MAP_TTL, JSON.stringify(map))
+    await cache.setex(cacheKey, SCHEME_MAP_TTL, JSON.stringify(map))
     return map
   })().finally(() => inFlightSchemeMap.delete(cacheKey))
 
@@ -64,7 +64,7 @@ async function get_isin_to_scheme_code_map(): Promise<Record<string, string>> {
 
 async function get_full_nav_history(isin: string): Promise<Map<string, number> | null> {
   const cacheKey = `price:nav_history:${isin}`
-  const cached = await redis.get(cacheKey)
+  const cached = await cache.get(cacheKey)
   if (cached) {
     if (cached === 'null') return null
     const obj = JSON.parse(cached) as Record<string, number>
@@ -80,7 +80,7 @@ async function get_full_nav_history(isin: string): Promise<Map<string, number> |
       const schemeCode = schemeMap[isin]
       if (!schemeCode) {
         logger.warn({ isin }, 'No AMFI scheme code found for ISIN')
-        await redis.setex(cacheKey, 60 * 60, 'null')
+        await cache.setex(cacheKey, 60 * 60, 'null')
         return new Map<string, number>()
       }
 
@@ -97,7 +97,7 @@ async function get_full_nav_history(isin: string): Promise<Map<string, number> |
         const nav = parseFloat(entry.nav)
         if (!isNaN(nav)) map.set(dateKey, nav)
       }
-      await redis.setex(cacheKey, NAV_HISTORY_TTL, JSON.stringify(Object.fromEntries(map)))
+      await cache.setex(cacheKey, NAV_HISTORY_TTL, JSON.stringify(Object.fromEntries(map)))
       return map
     } catch (err) {
       logger.error({ err, isin }, 'Error fetching NAV history')
@@ -115,7 +115,7 @@ async function get_full_etf_history(symbol: string, from: Date): Promise<Map<str
   const cacheKey = etf_history_key(symbol)
 
   let fetchFromKey = fromKey
-  const cached = await redis.get(cacheKey)
+  const cached = await cache.get(cacheKey)
   if (cached) {
     try {
       const env = JSON.parse(cached) as EtfHistoryEnvelope
@@ -143,7 +143,7 @@ async function get_full_etf_history(symbol: string, from: Date): Promise<Map<str
         map.set(dateKey, row.close)
       }
       const envelope: EtfHistoryEnvelope = { from: fetchFromKey, fetched_on: todayKey, prices: Object.fromEntries(map) }
-      await redis.setex(cacheKey, ETF_HISTORY_TTL, JSON.stringify(envelope))
+      await cache.setex(cacheKey, ETF_HISTORY_TTL, JSON.stringify(envelope))
       return map
     } catch (err) {
       logger.error({ err, symbol }, 'Error fetching ETF history')
@@ -228,9 +228,9 @@ export async function get_price_lookups_for_assets(
   if (cacheable.length > 0) {
     let values: (string | null)[] = []
     try {
-      values = await redis.mget(...cacheable.map(c => c.redisKey))
+      values = await cache.mget(...cacheable.map(c => c.redisKey))
     } catch (err) {
-      logger.error({ err }, 'redis.mget failed in get_price_lookups_for_assets; falling back per-key')
+      logger.error({ err }, 'cache.mget failed in get_price_lookups_for_assets; falling back per-key')
       values = cacheable.map(() => null)
     }
 

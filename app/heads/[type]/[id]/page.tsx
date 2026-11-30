@@ -21,7 +21,6 @@ import { get_more_head_line_items } from './more_line_items'
 import { get_expected_interest, save_interest_settings } from './expected_interest'
 import { parse_saved_interest_settings } from '@/app/_utils/interest_config'
 import { ist_ymd } from '@/app/_utils/ist_date'
-import { profile } from '@/lib/metrics/profile'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { NotFound } from '@/app/_components/NotFound'
 
@@ -255,4 +254,4 @@ async function Page({ params, searchParams }: Props) {
   )
 }
 
-export default profile('/heads/[type]/[id]', Page)
+export default Page

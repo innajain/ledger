@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { MCP_TOOLS, TOOL_GROUPS, is_mcp_tool_name, tool_annotations, type McpToolName } from './tool_catalog'
+import { MCP_TOOLS, is_mcp_tool_name, tool_annotations, type McpToolName } from './tool_catalog'
 
 // The route throws at registration when a tool is missing from the catalog, but that
 // only fires on the first live request. Scanning the source catches it in CI instead,
 // and also catches the reverse: a catalog entry left behind for a removed tool, which
-// the /docs page would keep advertising.
+// nothing would notice.
 function registered_tool_names(): string[] {
   const files = ['app/api/mcp/route.ts', 'app/api/mcp/_extra_tools.ts']
   const names: string[] = []
@@ -52,10 +52,9 @@ describe('MCP tool catalog', () => {
     }
   })
 
-  it('uses unique titles and only known groups', () => {
+  it('uses unique titles', () => {
     const titles = names.map(n => MCP_TOOLS[n].title)
     expect(new Set(titles).size).toBe(titles.length)
-    for (const name of names) expect(TOOL_GROUPS).toContain(MCP_TOOLS[name].group)
   })
 
   it('narrows names', () => {

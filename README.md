@@ -2,7 +2,7 @@
 
 A personal finance application built with Next.js, implementing a **Triple-Entry Bookkeeping** model that enforces mathematical invariants on every transaction to guarantee data integrity.
 
-🔗 **Live:** https://ledger.shreyansh.online
+🔗 **Live:** https://ledger.161-118-160-206.sslip.io
 
 ---
 
@@ -178,19 +178,19 @@ Search uses substring match across transaction + line-item descriptions, debounc
 
 ### Transaction Attachments
 
-Files are stored in a **private** Vercel Blob store and served through an authenticated proxy so URLs aren't shareable.
+Files are stored on the server's disk under `BLOB_FS_DIR` ([`lib/blob_store.ts`](lib/blob_store.ts)) and served only through authenticated routes, so URLs aren't shareable.
 
-- **Direct upload** — Browser uses `@vercel/blob/client` `upload()` with a server-issued client token; bytes go straight to Blob, bypassing Vercel's ~4.5 MB serverless body limit
-- **Server-issued client tokens** — `/api/upload` validates auth, content type, and size via `handleUpload({ onBeforeGenerateToken })` before signing
-- **Proxy display** — `/api/attachments/[id]` fetches the private blob with the store's read/write token, scopes the response to the transaction owner, streams it back with `Cache-Control: private, max-age=3600`. In dev, the proxy ignores the stored `url` (which still points at the prod `.private.blob.vercel-storage.com` host after a `sync-db` run) and reconstructs the fetch URL as `<NEXT_PUBLIC_VERCEL_BLOB_API_URL origin>/<pathname>` so it resolves to the local emulator
-- **Local dev** — `docker compose up -d blob` runs the [payloadcms/vercel-blob-emulator](https://github.com/payloadcms/vercel-blob-emulator); the server SDK respects `VERCEL_BLOB_API_URL`
-- **Orphan cleanup** — `/api/cron/cleanup-orphan-blobs` runs weekly, deleting any blob whose `pathname` isn't referenced in `transaction_attachment`. 1-hour grace period covers in-flight uploads
+- **Upload** — the browser POSTs the raw file to `/api/upload?filename=<name>`. The server decides the type by sniffing its magic bytes (`verify_attachment_bytes`), never by trusting the declared header, caps it at 10 MB, and stores it at `attachments/<user_id>/<ts>-<rand>-<name>`
+- **Preview before saving** — `/api/files/<pathname>` serves a just-uploaded file; the user-id prefix in the path is the ownership check, so no attachment row is needed yet
+- **Display** — `/api/attachments/[id]` reads the file, scoped to the transaction owner, with `Cache-Control: private, max-age=3600`
+- **Older rows** — attachments carried over from the previous hosting keep their original https `url`; its path is the pathname on disk
+- **Orphan cleanup** — `/api/cron/cleanup-orphan-blobs` runs weekly, deleting any file whose `pathname` isn't referenced in `transaction_attachment`. 1-hour grace period covers in-flight uploads
 
 ### Data Integrity
 
 - **Integrity checker** — `validate_all_txns` runs every transaction through `validate_line_items` and reports invariant violations; wired to a dashboard button
 - **Atomic writes** — All create/update flows run inside a Prisma `$transaction`
-- **Balance cache** — `get_or_compute_balances` aggregates `accounting_head → asset` and `asset → accounting_head` maps via `normalize_txn`, caches in Redis (5-day TTL), and overwrites after every transaction write
+- **Balance cache** — `get_or_compute_balances` aggregates `accounting_head → asset` and `asset → accounting_head` maps via `normalize_txn`, caches in memory (5-day TTL), and overwrites after every transaction write
 
 ### Data Export & Dumps
 
@@ -210,9 +210,9 @@ The user-scoped collector pulls each table holding the caller's data (heads, tra
 ### Security
 
 - **JWT in HTTP-only cookies** — 7-day expiry, signed with `JWT_SECRET`
-- **Edge proxy gate** — `proxy.ts` verifies the JWT on every non-public route, redirects to `/login` on failure, injects a per-request nonce, enforces Content-Security-Policy headers, and stamps `x-user-id` on the request
-- **Session revocation** — On password change a `auth:revoke_before:<uid>` key is written to Redis (TTL = token lifetime); the proxy rejects any token whose `iat` pre-dates it. Fails open on Redis outage
-- **Rate limiting** — Fixed-window Redis limiter (`lib/rate_limit.ts`): login is capped at 10 attempts/min by IP and 5/5 min by username; signup at 5/hr by IP. Fails open on Redis outage
+- **Proxy gate** — `proxy.ts` verifies the JWT on every non-public route, redirects to `/login` on failure, injects a per-request nonce, enforces Content-Security-Policy headers, and stamps `x-user-id` on the request
+- **Session revocation** — On password change a `auth:revoke_before:<uid>` key is written to the in-memory cache (TTL = token lifetime), and any token whose `iat` pre-dates it is rejected. A restart forgets it until the old tokens expire
+- **Rate limiting** — Fixed-window in-memory limiter (`lib/rate_limit.ts`): login is capped at 10 attempts/min by IP and 5/5 min by username; signup at 5/hr by IP
 - **bcryptjs** — 10 rounds
 - **User isolation** — Every query scoped to `user_id`; updates use composite `where: { id, user_id }`
 - **Cron auth** — All `/api/cron/*` routes require `Bearer ${CRON_SECRET}` in production
@@ -221,19 +221,19 @@ The user-scoped collector pulls each table holding the caller's data (heads, tra
 
 ## Technology Stack
 
-| Layer             | Technology                          |
-| ----------------- | ----------------------------------- |
-| **Framework**     | Next.js 16.2 (App Router)           |
-| **Language**      | TypeScript 6                        |
-| **UI**            | React 19, Tailwind CSS 4            |
-| **ORM**           | Prisma 7.8 (`prisma-client` engine) |
-| **Database**      | PostgreSQL (Neon Serverless)        |
-| **Cache**         | Redis (ioredis)                     |
-| **File storage**  | Vercel Blob (private, proxied)      |
-| **Observability** | Pino (JSON logs), in-DB profiler    |
-| **Market data**   | Yahoo Finance, AMFI India           |
-| **Auth**          | JWT + bcryptjs                      |
-| **Returns**       | `xirr`                              |
+| Layer            | Technology                         |
+| ---------------- | ---------------------------------- |
+| **Framework**    | Next.js 16 (App Router), on Bun    |
+| **Language**     | TypeScript                         |
+| **UI**           | React 19, Tailwind CSS 4           |
+| **ORM**          | Prisma 7 (`prisma-client` engine)  |
+| **Database**     | PostgreSQL, on the same server     |
+| **Cache**        | In process memory (`lib/cache.ts`) |
+| **File storage** | Local disk (private, proxied)      |
+| **Logs**         | Pino JSON to stdout (journald)     |
+| **Market data**  | Yahoo Finance, AMFI India          |
+| **Auth**         | JWT + bcryptjs                     |
+| **Returns**      | `xirr`                             |
 
 ---
 
@@ -349,7 +349,7 @@ model transaction_tag_member {
 model transaction_attachment {
   id             String   @id @default(cuid())
   transaction_id String
-  url            String   // Vercel Blob URL (private)
+  url            String   // /api/files/<pathname>; older rows keep their original https url
   pathname       String   // Used as the storage key for proxy fetch and orphan-cleanup
   filename       String
   content_type   String?
@@ -404,8 +404,6 @@ model transaction_link {
 }
 ```
 
-Profiling tables (`server_metric`, `slow_query`, `web_vital`) live alongside the domain tables — see [Performance Profiling](#performance-profiling).
-
 **Key design points:**
 
 - `quantity` / `txn_value` nullable — null-remainder pattern; `normalize_txn` derives at read time
@@ -415,20 +413,11 @@ Profiling tables (`server_metric`, `slow_query`, `web_vital`) live alongside the
 
 ---
 
-## Local Stack & Prod Sync
+## Local Stack
 
 Install the versions of Node and Bun pinned in `.nvmrc` and `.bun-version`, then run `pnpm install --frozen-lockfile`. `pnpm dev`, `pnpm build`, and `pnpm start` run Next.js on Bun. Use `pnpm start` after `pnpm build` to serve the production build locally.
 
-`docker-compose.yml` spins up PostgreSQL 17, Redis, and the Vercel Blob emulator locally. An optional `sync-db` service copies a Neon snapshot — plus an optional prod Redis snapshot and an optional prod Vercel Blob snapshot — into the local stack.
-
-```bash
-docker compose up -d postgres redis blob
-docker compose run --rm sync-db   # pulls prod Postgres + Redis + Blob into local
-```
-
-The sync logic lives in [`scripts/sync/sync.mjs`](scripts/sync/sync.mjs), mounted read-only into a `node:22-bookworm-slim` container. It always rebuilds local Postgres via `pg_dump | pg_restore` (PGDG `postgresql-client-17` because Bookworm only ships 15 and Neon is on 17). The Redis and Blob phases are gated on `PROD_REDIS_URL` and `PROD_BLOB_READ_WRITE_TOKEN` — when unset, that phase is skipped with a one-line note.
-
-For Blob, the script drains prod into memory (path + bytes + content-type), then clears the local emulator and re-uploads. The `@vercel/blob` SDK reads `VERCEL_BLOB_API_URL` lazily on each call, so the script unsets it during the prod read and sets it to the emulator URL (`http://blob:3000/api/blob` inside the docker network) for the local writes. Prod URLs require an Authorization header (the store is private), and the script refuses to wipe local if prod listed blobs but none could be fetched.
+`docker compose up -d postgres` runs PostgreSQL 17 locally; copy `example.env` to `.env`. Nothing else needs to run: the cache lives in process memory and attachments are written under `BLOB_FS_DIR`.
 
 ### Standalone VM releases
 
@@ -442,14 +431,9 @@ ExecStart=/bin/sh -c 'if [ -x ./bun ]; then exec ./bun --no-env-file ./server.js
 
 Run `sudo systemctl daemon-reload` before deploying the first Bun release.
 
-### Migrating prod (Neon)
+### Migrating prod
 
-`PROD_DATABASE_URL` uses pgbouncer's pooled endpoint, which doesn't support Prisma's migration engine. Strip `-pooler` from the hostname and add a connect timeout to handle Neon's auto-suspend:
-
-```bash
-DIRECT_URL="$(grep '^PROD_DATABASE_URL=' .env | sed -E 's/^PROD_DATABASE_URL=//; s/^"(.*)"$/\1/; s/-pooler\././')" \
-  DATABASE_URL="${DIRECT_URL}&connect_timeout=30" pnpm exec prisma migrate deploy
-```
+`MIGRATE=1 scripts/deploy.sh` applies a release's new migrations to the VM's Postgres through an SSH tunnel, before the release is switched on. A migration therefore has to keep the live release working, and a rollback does not undo it.
 
 ---
 
@@ -491,18 +475,18 @@ A head left **unclassified is excluded and warned about**, never silently treate
 | Timeseries version     | `timeseries_version:{user_id}`                   | Indefinite | `INCR` on every transaction write (invalidates frozen series by mismatch) |
 | Frozen chart series    | `timeseries_frozen:{user_id}:{kind}:{entity_id}` | Indefinite | Embedded version checked against `timeseries_version` on read             |
 
-The dashboard exposes a **Flush Redis Cache** button that calls `FLUSHALL`.
+Everything lives in process memory ([`lib/cache.ts`](lib/cache.ts)), so a restart starts it cold. Settings → Admin has a **Flush cache** button that clears it.
 
 ---
 
 ## Cron Jobs
 
-Two scheduled routes wired into Vercel cron via `vercel.json`. Both require `Bearer ${CRON_SECRET}` in production.
+Two scheduled routes, called by system cron on the server. Both require `Bearer ${CRON_SECRET}` in production.
 
-| Route                            | Schedule (UTC) | Purpose                                                                                                                                                             |
-| -------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/cron/sync-nav`             | `0 2 * * *`    | Streams the AMFI bulk NAV file, filters ISINs matching known `mf` assets, pipelines them into Redis with a 2-day TTL.                                               |
-| `/api/cron/cleanup-orphan-blobs` | `0 3 * * 0`    | Lists every blob in the Vercel Blob store, deletes any whose `pathname` isn't referenced in `transaction_attachment`. 1-hour grace period covers in-flight uploads. |
+| Route                            | Schedule | Purpose                                                                                                                                                          |
+| -------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/cron/sync-nav`             | Daily    | Streams the AMFI bulk NAV file, filters ISINs matching known `mf` assets, and caches them with a 2-day TTL.                                                      |
+| `/api/cron/cleanup-orphan-blobs` | Weekly   | Lists every attachment file on disk and deletes any whose `pathname` isn't referenced in `transaction_attachment`. 1-hour grace period covers in-flight uploads. |
 
 In development (or on cache miss) `get_nav` also triggers an in-process `sync_nav()` — deduplicated via a module-level promise — so the first request on a fresh boot still resolves.
 
@@ -521,23 +505,9 @@ Checks performed:
 
 ---
 
-## Runtime Observability & Performance Profiling
+## Logging & Health
 
-Every server-rendered page is wrapped with `profile()` (see [`lib/metrics/profile.ts`](lib/metrics/profile.ts)), which uses Node's `AsyncLocalStorage` to attribute work to a per-request context. `proxy.ts` creates a trusted `x-request-id`, forwards it to the application and returns it on the response; Pino records that ID and the route on every log line within the request. Prisma is `$extends`-instrumented to count queries and time them; ioredis is wrapped to track hits/misses; `recordCompute` / `recordExternal` helpers tag explicit spans. Each profiled render emits one `request.completed` JSON log with its duration and DB/Redis/external/compute totals.
-
-Three tables collect the data:
-
-| Table           | Per                          | Captures                                                                                                                     |
-| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `server_metric` | page render                  | `total_ms`, `db_query_count` + `db_query_ms`, `redis_hits` / `misses` / `ms`, `external_*`, `compute_ms`, `route`, `user_id` |
-| `slow_query`    | Prisma query above 100 ms    | `model`, `action`, `duration_ms` (linked to `server_metric`)                                                                 |
-| `web_vital`     | LCP / INP / CLS / FCP / TTFB | `route`, `value`, `rating` — collected client-side via `next/web-vitals` and `sendBeacon`                                    |
-
-Writes are fire-and-forget so profiling never blocks the response. Set `PROFILING=off` to disable the wrapper entirely (the page function runs untouched).
-
-In dev only, a separate **query toaster** ([`DevQueryToaster`](app/_components/DevQueryToaster.tsx)) subscribes to an SSE stream at `/api/dev/queries` and fires a toast per DB query / Redis op as it happens — useful for spotting N+1s and cache misses inline. Set `DEV_QUERY_TOASTS=off` to silence it; the gate also short-circuits `publishQueryEvent` so the per-event ring buffer is skipped entirely.
-
-Errors and logs go to stdout as Pino JSON (journald on the server). There is no third-party error tracker; Sentry was removed in November 2026.
+Errors and logs go to stdout as Pino JSON (journald on the server). There is no third-party error tracker.
 
 - **Errors** — caught server-action failures pass through `reportActionError()`, which logs unexpected exceptions once while validation/not-found outcomes remain normal control flow; Next logs route and render failures itself
 - **Redaction** — `authorization`, cookies, passwords, push keys, tokens, and secrets are redacted before anything is written
@@ -549,4 +519,4 @@ Set `LEDGER_LOG_LEVEL` (`debug`, `info`, `warn`, or `error`) to override the def
 Health checks are split so that the cheap one can stay wide open:
 
 - `GET /api/health` — **liveness**. Unauthenticated, uncached, touches no dependency; `200` whenever the process is serving.
-- `GET /api/health/ready` — **readiness**. Probes Postgres and Redis concurrently and returns `200`, or `503` with `status: "degraded"` and a per-dependency `ok`/`unreachable`. Never cached — a cached readiness probe reports health it did not observe — and rate limited to 10/min per IP instead, so it can't be used to drive DB connections on demand. Both expose only status, check time, and aggregate latency; raw driver errors carry hosts and credentials and are never returned.
+- `GET /api/health/ready` — **readiness**. Probes Postgres and returns `200`, or `503` with `status: "degraded"` and `checks.database: "unreachable"`. Never cached — a cached readiness probe reports health it did not observe — and rate limited to 10/min per IP instead, so it can't be used to drive DB connections on demand. Both expose only status, check time, and aggregate latency; raw driver errors carry hosts and credentials and are never returned.

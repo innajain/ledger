@@ -2,26 +2,14 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import pino from 'pino'
 import { isDev } from './env'
-import { currentMetrics } from './metrics/context'
-
-function correlationBindings(): Record<string, string> {
-  const bindings: Record<string, string> = {}
-  const metrics = currentMetrics()
-  if (metrics) {
-    bindings.request_id = metrics.request_id
-    bindings.route = metrics.route
-  }
-  return bindings
-}
 
 export const logger = pino({
   level: process.env.LEDGER_LOG_LEVEL ?? (isDev() ? 'debug' : 'info'),
   base: {
     service: 'ledger',
-    environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
-    release: process.env.VERCEL_GIT_COMMIT_SHA,
+    environment: process.env.NODE_ENV,
+    release: process.env.GIT_COMMIT_SHA,
   },
-  mixin: correlationBindings,
   redact: {
     paths: [
       'authorization',
