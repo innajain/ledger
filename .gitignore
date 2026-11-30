@@ -2,15 +2,6 @@
 
 # dependencies
 /node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-package-lock.json
-
 
 # next.js
 /.next/
@@ -23,19 +14,13 @@ package-lock.json
 .DS_Store
 *.pem
 
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# env files (can opt-in for committing if needed)
-.env
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
 /generated/
+
+# env files
 .env*
 
 # Local Claude Code state

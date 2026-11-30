@@ -1,7 +1,6 @@
 import 'server-only'
 import { PrismaClient } from '@/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
-import 'dotenv/config'
 import { env, isDev, isProd } from './env'
 
 // One client per process. In dev it is kept on globalThis so hot reloads reuse it instead of

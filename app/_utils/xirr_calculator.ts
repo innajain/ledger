@@ -1,9 +1,12 @@
 import xirr from 'xirr'
 
+type Cashflow = { amount: number; when: Date }
+type XirrResult = { raw: number; display: number }
+
 // Returns both the raw Newton-converged rate (usable as a warm-start guess for a
 // nearby cashflow set) and the display value. `warm_start` must be a raw rate from a
 // previous call — the display value is sign-transformed and would mislead Newton.
-export function calculate_xirr_detailed(cashflows, warm_start) {
+export function calculate_xirr_detailed(cashflows: Cashflow[], warm_start?: number): XirrResult | null {
   if (cashflows.length < 2) return null
   const amounts = cashflows.map(c => c.amount)
   const sum = amounts.reduce((a, b) => a + b, 0)
@@ -48,7 +51,7 @@ export function calculate_xirr_detailed(cashflows, warm_start) {
   return null
 }
 
-export function calculate_xirr(cashflows) {
+export function calculate_xirr(cashflows: Cashflow[]): number | null {
   const result = calculate_xirr_detailed(cashflows)
   return result === null ? null : result.display
 }

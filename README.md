@@ -418,13 +418,12 @@ Install the Bun version pinned in `.bun-version`, then run `bun install --frozen
 
 ### Standalone VM releases
 
-`scripts/deploy.sh` bundles the pinned Linux ARM64 Bun binary with each standalone release and uses it for the release smoke test. The `ledger` systemd service runs the live release on that binary, set in its drop-in `/etc/systemd/system/ledger.service.d/release.conf`:
+`scripts/deploy.sh` bundles the pinned Linux ARM64 Bun binary with each standalone release and uses it for the release smoke test. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on that binary:
 
 ```ini
 [Service]
 WorkingDirectory=/home/ubuntu/ledger/current
-Environment=PORT=3000 HOSTNAME=127.0.0.1
-ExecStart=
+Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
 ExecStart=/home/ubuntu/ledger/current/bun --no-env-file server.js
 ```
 
