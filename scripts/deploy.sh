@@ -151,7 +151,7 @@ git archive "$SHA" | tar -x -C "$WORK/src"
 [ -f "$WORK/src/.bun-version" ] || die "$SHORT has no .bun-version"
 BUN_IMAGE="oven/bun:$(cat "$WORK/src/.bun-version")-slim"
 RUNTIME='./bun --no-env-file'
-remote "systemctl show ledger --property=ExecStart --value | grep -Fq './bun --no-env-file'" ||
+remote "systemctl show ledger --property=ExecStart --value | grep -Fq 'current/bun --no-env-file'" ||
   die "configure the ledger systemd service for Bun releases on $HOST (see README)"
 docker run --rm --platform linux/arm64 --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun >"$WORK/bun"
 chmod +x "$WORK/bun"

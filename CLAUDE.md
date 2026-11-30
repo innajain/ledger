@@ -20,7 +20,7 @@ bun run format                 # prettier --write .
 
 There is no test suite and no CI. A pre-commit hook (simple-git-hooks + lint-staged) runs prettier+eslint on staged files; run typecheck, lint, `format:check` and build before deploying.
 
-**Local stack**: `docker compose up -d postgres` (Postgres 17), copy `example.env` → `.env`. Nothing else needs to run. **Seed** (idempotent, wipes and recreates one user): `bun scripts/seed_sample_user.ts` → user `rahul` / `rahul1234`.
+**Local stack**: `docker compose up -d postgres` (Postgres 17), copy `example.env` → `.env`. Nothing else needs to run.
 
 ## One server
 
