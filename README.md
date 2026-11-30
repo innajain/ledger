@@ -427,6 +427,10 @@ Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
 ExecStart=/home/ubuntu/ledger/current/bun --no-env-file server.js
 ```
 
+### Prisma Studio
+
+Prisma Studio for the production database runs on the VM at `https://studio.ledger.161-118-160-206.sslip.io`. It is reachable only from the allowed IPs (the same list as `/terminal`) and behind the owner login. Studio can read and edit every user's rows and runs any SQL posted to its `/bff` endpoint, so Caddy also rejects POSTs from any other origin. It lives in `~/studio`, with its own Prisma pinned to the repo's version, a copy of the release's Bun and a mode-600 `.env`, and runs as the `ledger-studio` service on `127.0.0.1:5555`. When the repo upgrades Prisma, bump `~/studio/package.json` to match, then run `bun install` there and restart the service.
+
 ### Migrating prod
 
 `MIGRATE=1 scripts/deploy.sh` applies a release's new migrations to the VM's Postgres through an SSH tunnel, before the release is switched on. A migration therefore has to keep the live release working, and a rollback does not undo it.
