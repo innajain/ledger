@@ -27,7 +27,6 @@ package-lock.json
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
 .env
@@ -39,12 +38,8 @@ next-env.d.ts
 /generated/
 .env*
 
-# Local Claude Code state stays out; checked-in skills are shared tooling.
-.claude/*
-!.claude/skills/
-
-# A local copy of .claude/skills for other agents; .claude/skills/ is the source.
-.agents/
+# Local Claude Code state
+.claude/
 
 # attachments stored on disk in dev (BLOB_FS_DIR)
 /.data

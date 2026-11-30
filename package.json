@@ -7,14 +7,14 @@
     "dev": "bun --no-env-file --bun next dev",
     "build": "bun --no-env-file --bun prisma generate && bun --no-env-file --bun next build",
     "start": "bun --no-env-file --bun next start",
-    "lint": "eslint",
-    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "lint": "bun --bun eslint",
+    "typecheck": "bun --bun node_modules/typescript-7/bin/tsc --noEmit",
+    "format": "bun --bun prettier --write .",
+    "format:check": "bun --bun prettier --check .",
     "prepare": "simple-git-hooks"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm exec lint-staged"
+    "pre-commit": "bun --bun lint-staged"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [
@@ -65,5 +65,10 @@
     "typescript": "^6.0.3",
     "typescript-7": "npm:typescript@^7.0.2"
   },
-  "packageManager": "pnpm@12.14.0"
+  "trustedDependencies": [
+    "@prisma/engines",
+    "prisma",
+    "sharp",
+    "unrs-resolver"
+  ]
 }

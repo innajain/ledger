@@ -8,17 +8,17 @@ A personal-finance app built on a **triple-entry bookkeeping** model (Next.js 16
 
 ## Commands
 
-Package manager is **pnpm** (pinned in `package.json`). Next.js runs on the Bun version in `.bun-version`; Node (`.nvmrc`) runs pnpm and the CI tooling. Always `pnpm <script>` / `pnpm exec <bin>`.
+**Bun only** — it installs packages and runs everything, on the version in `.bun-version`; nothing needs Node. Use `bun install`, `bun run <script>` and `bunx <bin>`. The scripts pass `--bun` so tools with a `node` shebang run on Bun too. Packages allowed to run install scripts are listed in `trustedDependencies`.
 
 ```bash
-pnpm dev                       # next dev
-pnpm build                     # prisma generate && next build
-pnpm typecheck                 # tsc --noEmit with TypeScript 7 (native)
-pnpm lint                      # eslint
-pnpm format                    # prettier --write .
+bun run dev                    # next dev
+bun run build                  # prisma generate && next build
+bun run typecheck              # tsc --noEmit with TypeScript 7 (native)
+bun run lint                   # eslint
+bun run format                 # prettier --write .
 ```
 
-There is no test suite. A pre-commit hook (simple-git-hooks + lint-staged) runs prettier+eslint on staged files. **CI** (`.github/workflows/ci.yml`, on push/PR to `main`) runs `prisma generate` → typecheck → lint → `prettier --check` → build.
+There is no test suite and no CI. A pre-commit hook (simple-git-hooks + lint-staged) runs prettier+eslint on staged files; run typecheck, lint, `format:check` and build before deploying.
 
 **Local stack**: `docker compose up -d postgres` (Postgres 17), copy `example.env` → `.env`. Nothing else needs to run. **Seed** (idempotent, wipes and recreates one user): `bun scripts/seed_sample_user.ts` → user `rahul` / `rahul1234`.
 
@@ -32,7 +32,7 @@ There is no test suite. A pre-commit hook (simple-git-hooks + lint-staged) runs 
 ## Prisma
 
 - Generated client is at **`generated/prisma`**, imported as `@/generated/prisma/client` / `@/generated/prisma/enums`.
-- **Never hand-write migrations** — `pnpm exec prisma migrate dev --name <name>`.
+- **Never hand-write migrations** — `bunx prisma migrate dev --name <name>`.
 - All DB names are `snake_case` (tables, columns, and by convention functions/actions too).
 - `prisma/schema.prisma` is canonical; the README's schema block is simplified.
 - Use the singleton in `lib/prisma.ts`; never construct a second `PrismaClient`.
@@ -108,4 +108,4 @@ Palette, fonts and radii live in **`app/globals.css`** — read its header befor
 
 Prettier: no semicolons, single quotes, `arrowParens: avoid`, `printWidth: 150`. `@/*` maps to the repo root.
 
-**Two TypeScripts, on purpose.** `typescript` stays on 6.x because typescript-eslint and `next build` load its JavaScript API, which TypeScript 7 no longer exports. TypeScript 7 is installed as the `typescript-7` alias and `pnpm typecheck` runs it by explicit path. Collapse to one when both tools support 7.
+**Two TypeScripts, on purpose.** `typescript` stays on 6.x because typescript-eslint and `next build` load its JavaScript API, which TypeScript 7 no longer exports. TypeScript 7 is installed as the `typescript-7` alias and `bun run typecheck` runs it by explicit path. Collapse to one when both tools support 7.

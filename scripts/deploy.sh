@@ -5,9 +5,9 @@
 #   scripts/deploy.sh --rollback  point the VM back at the release before the live one
 #   scripts/deploy.sh --list      show the releases on the VM
 #
-# The build runs in a linux/arm64 container (the VM is arm64 too). Node runs pnpm, and
-# Bun builds and serves current revisions. The release contains Next's standalone output,
-# .next/static, public/, and the same Linux Bun binary used to build it.
+# The build runs in a linux/arm64 Bun container (the VM is arm64 too), on the Bun version
+# in .bun-version. The release contains Next's standalone output, .next/static, public/,
+# and the same Linux Bun binary used to build it, which also serves it.
 #
 # VM layout (one-time cutover recorded in the VM journal, 25 Nov 2026):
 #   ~/ledger/.env                 secrets, unchanged; each release links to it
@@ -120,10 +120,9 @@ if [ "${ALLOW_UNPUSHED:-}" != 1 ]; then
   git merge-base --is-ancestor "$SHA" origin/main || die "$SHORT is not on origin/main — push it first, or set ALLOW_UNPUSHED=1"
 fi
 
-say "Reading the live release, Node version and public build settings from $HOST"
+say "Reading the live release and public build settings from $HOST"
 remote 'test -L ~/ledger/current' || die "$HOST has no ~/ledger/current — the release layout isn't set up there"
 LIVE=$(remote 'cat ~/ledger/current/REVISION 2>/dev/null || true')
-NODE_VERSION=$(remote '~/.local/node/bin/node -v' | sed 's/^v//')
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time, so the build has
 # to see the server's. They are public by definition; nothing secret leaves the VM.
 PUBLIC_ENV=$(remote "grep -E '^NEXT_PUBLIC_[A-Z0-9_]+=' ~/ledger/.env || true" | sed -E "s/^([A-Z0-9_]+)=[\"']?([^\"']*)[\"']?$/\1=\2/")
@@ -149,18 +148,15 @@ trap cleanup EXIT
 
 mkdir "$WORK/src"
 git archive "$SHA" | tar -x -C "$WORK/src"
-RUNTIME='~/.local/node/bin/node'
-BUN_VERSION=
-if [ -f "$WORK/src/.bun-version" ]; then
-  BUN_VERSION=$(cat "$WORK/src/.bun-version")
-  remote "systemctl show ledger --property=ExecStart --value | grep -Fq './bun --no-env-file'" ||
-    die "configure the ledger systemd service for Bun releases on $HOST (see README)"
-  docker run --rm --platform linux/arm64 --entrypoint cat "oven/bun:${BUN_VERSION}-slim" /usr/local/bin/bun >"$WORK/bun"
-  chmod +x "$WORK/bun"
-  RUNTIME='./bun --no-env-file'
-fi
+[ -f "$WORK/src/.bun-version" ] || die "$SHORT has no .bun-version"
+BUN_IMAGE="oven/bun:$(cat "$WORK/src/.bun-version")-slim"
+RUNTIME='./bun --no-env-file'
+remote "systemctl show ledger --property=ExecStart --value | grep -Fq './bun --no-env-file'" ||
+  die "configure the ledger systemd service for Bun releases on $HOST (see README)"
+docker run --rm --platform linux/arm64 --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun >"$WORK/bun"
+chmod +x "$WORK/bun"
 
-say "Building $SHORT in node:$NODE_VERSION${BUN_VERSION:+ with Bun $BUN_VERSION} (linux/arm64)"
+say "Building $SHORT in $BUN_IMAGE (linux/arm64)"
 {
   printf '%s\n' "$PUBLIC_ENV"
   echo NEXT_OUTPUT_STANDALONE=1
@@ -170,21 +166,14 @@ say "Building $SHORT in node:$NODE_VERSION${BUN_VERSION:+ with Bun $BUN_VERSION}
   echo DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
   echo JWT_SECRET=build-time-placeholder
 } >"$WORK/build.env"
-build_release() {
-  docker run --rm --platform linux/arm64 \
-    -v "$WORK/src:/app" -v ledger-deploy-pnpm-store:/pnpm-store -w /app \
-    "$@" --env-file "$WORK/build.env" "node:${NODE_VERSION}-bookworm-slim" \
-    bash -euo pipefail -c 'corepack enable >/dev/null 2>&1; pnpm config set store-dir /pnpm-store >/dev/null; pnpm install --frozen-lockfile --reporter=append-only >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; pnpm build'
-}
-if [ -n "$BUN_VERSION" ]; then
-  build_release -v "$WORK/bun:/usr/local/bin/bun:ro"
-else
-  build_release
-fi
+docker run --rm --platform linux/arm64 \
+  -v "$WORK/src:/app" -v ledger-deploy-bun-cache:/bun-cache -e BUN_INSTALL_CACHE_DIR=/bun-cache -w /app \
+  --env-file "$WORK/build.env" "$BUN_IMAGE" \
+  sh -euc 'bun install --frozen-lockfile >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; bun run build'
 
 OUT="$WORK/src/.next/standalone"
 [ -f "$OUT/server.js" ] || die "the build produced no standalone server"
-[ -z "$BUN_VERSION" ] || cp "$WORK/bun" "$OUT/bun"
+cp "$WORK/bun" "$OUT/bun"
 cp -R "$WORK/src/.next/static" "$OUT/.next/static"
 cp -R "$WORK/src/public" "$OUT/public"
 echo "$SHA" >"$OUT/REVISION"
@@ -206,7 +195,7 @@ if [ "$NEW_MIGRATIONS" -gt 0 ]; then
   ssh "${SSH_OPTS[@]}" -O forward -L 15432:127.0.0.1:5432 "$HOST"
   TUNNELED=$(printf '%s' "$DB_URL" | sed -E 's#@[^/]+/#@host.docker.internal:15432/#')
   docker run --rm --platform linux/arm64 -v "$WORK/src:/app" -w /app -e DATABASE_URL="$TUNNELED" \
-    "node:${NODE_VERSION}-bookworm-slim" node node_modules/prisma/build/index.js migrate deploy
+    "$BUN_IMAGE" bun --bun node_modules/prisma/build/index.js migrate deploy
   ssh "${SSH_OPTS[@]}" -O cancel -L 15432:127.0.0.1:5432 "$HOST"
 fi
 
@@ -229,5 +218,5 @@ remote 'cd ~/ledger/releases && keep="$(basename "$(readlink ../current)") $(bas
 
 MIG_NOTE=""
 [ "$NEW_MIGRATIONS" -gt 0 ] && MIG_NOTE=" $NEW_MIGRATIONS migration(s) applied first (not undone by a rollback)."
-journal "- $(date -u +%H:%M) (Mac) Ledger deploy $SHORT via scripts/deploy.sh: $CHANGES. Built on the Mac (node:$NODE_VERSION${BUN_VERSION:+ with Bun $BUN_VERSION}, linux/arm64, standalone), release ~/ledger/releases/$SHORT; smoke test on :3100 all 200; restart healthy.$MIG_NOTE Undo: scripts/deploy.sh --rollback (back to ${PREV#releases/})."
+journal "- $(date -u +%H:%M) (Mac) Ledger deploy $SHORT via scripts/deploy.sh: $CHANGES. Built on the Mac ($BUN_IMAGE, linux/arm64, standalone), release ~/ledger/releases/$SHORT; smoke test on :3100 all 200; restart healthy.$MIG_NOTE Undo: scripts/deploy.sh --rollback (back to ${PREV#releases/})."
 say "Live: $SHORT"

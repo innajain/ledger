@@ -412,7 +412,7 @@ model transaction_link {
 
 ## Local Stack
 
-Install the versions of Node and Bun pinned in `.nvmrc` and `.bun-version`, then run `pnpm install --frozen-lockfile`. `pnpm dev`, `pnpm build`, and `pnpm start` run Next.js on Bun. Use `pnpm start` after `pnpm build` to serve the production build locally.
+Install the Bun version pinned in `.bun-version`, then run `bun install --frozen-lockfile`. `bun run dev` starts the dev server; `bun run build` then `bun run start` serves the production build.
 
 `docker compose up -d postgres` runs PostgreSQL 17 locally; copy `example.env` to `.env`. Nothing else needs to run: the cache lives in process memory and attachments are written under `BLOB_FS_DIR`.
 
