@@ -5,7 +5,7 @@ import { MaskedAmount } from './MaskedAmount'
 import { usePrivacy } from './PrivacyProvider'
 import { format_day_month, format_day_with_weekday } from '@/app/_utils/format_date'
 
-export type SparkPoint = { date: string; value: number }
+type SparkPoint = { date: string; value: number }
 
 /**
  * Whether the figure this line belongs to (the home hero) is masked. The hover readout and

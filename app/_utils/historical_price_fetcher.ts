@@ -184,7 +184,7 @@ function build_lookup_from_history(history: Map<string, number> | null): PriceLo
   }
 }
 
-export async function get_price_lookup_for_asset(type: asset_type, ticker: string | null, earliestDate: Date): Promise<PriceLookup> {
+async function get_price_lookup_for_asset(type: asset_type, ticker: string | null, earliestDate: Date): Promise<PriceLookup> {
   if (type === asset_type.rupees) return () => 1
   if (!ticker) return () => null
 
@@ -208,7 +208,7 @@ export async function get_price_lookups_for_assets(
   }
 
   const lookups = new Map<string, PriceLookup>()
-  type Cacheable = { dedupKey: string; type: asset_type; ticker: string; redisKey: string }
+  type Cacheable = { dedupKey: string; type: asset_type; ticker: string; key: string }
   const cacheable: Cacheable[] = []
 
   for (const [dedupKey, { type, ticker }] of uniqueKeys) {
@@ -217,9 +217,9 @@ export async function get_price_lookups_for_assets(
     } else if (!ticker) {
       lookups.set(dedupKey, () => null)
     } else if (type === 'mf') {
-      cacheable.push({ dedupKey, type, ticker, redisKey: `price:nav_history:${ticker}` })
+      cacheable.push({ dedupKey, type, ticker, key: `price:nav_history:${ticker}` })
     } else if (type === 'etf' || type === 'shares') {
-      cacheable.push({ dedupKey, type, ticker, redisKey: etf_history_key(ticker) })
+      cacheable.push({ dedupKey, type, ticker, key: etf_history_key(ticker) })
     } else {
       lookups.set(dedupKey, () => null)
     }
@@ -228,7 +228,7 @@ export async function get_price_lookups_for_assets(
   if (cacheable.length > 0) {
     let values: (string | null)[] = []
     try {
-      values = await cache.mget(...cacheable.map(c => c.redisKey))
+      values = await cache.mget(...cacheable.map(c => c.key))
     } catch (err) {
       logger.error({ err }, 'cache.mget failed in get_price_lookups_for_assets; falling back per-key')
       values = cacheable.map(() => null)
@@ -263,7 +263,7 @@ export async function get_price_lookups_for_assets(
           }
         }
       } catch (err) {
-        logger.error({ err, redisKey: c.redisKey }, 'Failed to parse cached history; refetching')
+        logger.error({ err, key: c.key }, 'Failed to parse cached history; refetching')
         misses.push(c)
       }
     }
@@ -281,5 +281,3 @@ export async function get_price_lookups_for_assets(
   }
   return byAssetId
 }
-
-export { ist_date_key }

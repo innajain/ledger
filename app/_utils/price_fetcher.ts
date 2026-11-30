@@ -211,7 +211,7 @@ export async function get_prices_for_assets(
   }
 
   const fetched = new Map<string, { price: number; date: Date } | null>()
-  const cacheable: { dedupKey: string; type: asset_type; ticker: string; redisKey: string }[] = []
+  const cacheable: { dedupKey: string; type: asset_type; ticker: string; key: string }[] = []
   const today = get_date_obj_from_indian_date(get_indian_date_from_date_obj(new Date()))
 
   for (const [dedupKey, { type, ticker }] of uniqueKeys) {
@@ -220,9 +220,9 @@ export async function get_prices_for_assets(
     } else if (!ticker) {
       fetched.set(dedupKey, null)
     } else if (type === 'mf') {
-      cacheable.push({ dedupKey, type, ticker, redisKey: `price:nav:${ticker}` })
+      cacheable.push({ dedupKey, type, ticker, key: `price:nav:${ticker}` })
     } else if (type === 'etf' || type === 'shares') {
-      cacheable.push({ dedupKey, type, ticker, redisKey: `price:etf:${ticker}` })
+      cacheable.push({ dedupKey, type, ticker, key: `price:etf:${ticker}` })
     } else {
       fetched.set(dedupKey, null)
     }
@@ -231,7 +231,7 @@ export async function get_prices_for_assets(
   if (cacheable.length > 0) {
     let values: (string | null)[] = []
     try {
-      values = await cache.mget(...cacheable.map(c => c.redisKey))
+      values = await cache.mget(...cacheable.map(c => c.key))
     } catch (err) {
       logger.error({ err }, 'cache.mget failed in get_prices_for_assets; falling back per-key')
       values = cacheable.map(() => null)
@@ -258,7 +258,7 @@ export async function get_prices_for_assets(
           fetched.set(c.dedupKey, { price: data.price, date: new Date(data.date) })
         }
       } catch (err) {
-        logger.error({ err, redisKey: c.redisKey }, 'Failed to parse cached price; refetching')
+        logger.error({ err, key: c.key }, 'Failed to parse cached price; refetching')
         misses.push(c)
       }
     }

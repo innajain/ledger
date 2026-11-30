@@ -17,7 +17,7 @@ import type { InterestConfig } from '@/app/_utils/interest_config'
 // the balance stands when the day closes.
 export type DailyMovement = { day: string; amount: Prisma.Decimal }
 
-export type SlabInterest = { up_to: number | null; rate_pct: number; interest: Prisma.Decimal }
+type SlabInterest = { up_to: number | null; rate_pct: number; interest: Prisma.Decimal }
 
 export type DailyBalanceInterest = {
   days: number

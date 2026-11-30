@@ -33,10 +33,6 @@ const FROZEN_TTL = 30 * 24 * 60 * 60
  */
 export type TouchedEntities = { head_ids: Iterable<string>; asset_ids: Iterable<string>; earliest_day?: string }
 
-export function timeseries_version_key(user_id: string): string {
-  return VERSION_KEY(user_id)
-}
-
 export function cashflows_version_key(user_id: string): string {
   return CASHFLOWS_VERSION_KEY(user_id)
 }

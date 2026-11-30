@@ -18,7 +18,7 @@ function errorCode(error: unknown): unknown {
 // Classified on the error itself, never on the caller's fallback code: a caller
 // passing fallback: 'VALIDATION' is saying how to render an unknown failure, not
 // asserting that every failure it sees is expected.
-export function isExpectedActionError(error: unknown): boolean {
+function isExpectedActionError(error: unknown): boolean {
   if (error instanceof ActionError || error instanceof z.ZodError) return true
   return EXPECTED_PRISMA_CODES.has(String(errorCode(error)))
 }

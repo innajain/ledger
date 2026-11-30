@@ -1,6 +1,6 @@
 import { build_zip, type ZipEntry } from './zip'
 
-export type XlsxColumn = {
+type XlsxColumn = {
   name: string
   numeric?: boolean
   fkSheet?: string
@@ -27,7 +27,7 @@ function xml(s: string): string {
   return strip_illegal(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 }
 
-export function col_letter(i: number): string {
+function col_letter(i: number): string {
   let s = ''
   for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s
   return s

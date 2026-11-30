@@ -154,7 +154,7 @@ Each user sets their own **UPI ID** once (a standard VPA like `name@bank` or a p
 
 A `visibilitychange` listener (2-second debounce) prompts **"Mark as paid?"** after the user returns to the browser. Confirming triggers [`create_upi_payment`](app/_actions/transactions.ts), which records a two-line rupees transaction (default account `-amount`, payee account `+amount`) — no allocation / income_expense lines, by design.
 
-When the payee balance is negative (you owe them), the amount and `reimbursement. balance settled` note are pre-filled. The URL is hand-built with `encodeURIComponent` instead of `URLSearchParams.toString()` so spaces encode as `%20` rather than `+` (UPI apps display `+` literally in the note otherwise).
+When the payee balance is negative (you owe them), the amount and a settlement note are pre-filled.
 
 ### Transaction Templates
 
@@ -188,7 +188,6 @@ Files are stored on the server's disk under `BLOB_FS_DIR` ([`lib/blob_store.ts`]
 
 ### Data Integrity
 
-- **Integrity checker** — `validate_all_txns` runs every transaction through `validate_line_items` and reports invariant violations; wired to a dashboard button
 - **Atomic writes** — All create/update flows run inside a Prisma `$transaction`
 - **Balance cache** — `get_or_compute_balances` aggregates `accounting_head → asset` and `asset → accounting_head` maps via `normalize_txn`, caches in memory (5-day TTL), and overwrites after every transaction write
 
@@ -203,9 +202,7 @@ Four download endpoints, all built on shared collectors in [`app/_utils/db_expor
 | `/api/dump`        | Caller's own rows      | `.sql` data-only `INSERT`s (restorable backup; keeps `password_hash`)                                     | Signed-in user  |
 | `/api/admin/dump`  | Every table, all users | `.sql` data-only `INSERT`s in restore-friendly (parent-first) order; includes all credentials             | `require_admin` |
 
-The user-scoped collector pulls each table holding the caller's data (heads, transactions, line items, templates, attachments, push subscriptions, transaction links, plus the `asset` catalog rows they reference); the full dump walks every base table in the `public` schema. Surfaced in **Settings** (CSV/Excel/SQL under Data; the complete dump under an admin-only section). SQL dumps are verified restorable by loading into a fresh Postgres.
-
-> Note: `/api/dump` was previously auth-gated but **unscoped** — it returned every user's rows and password hashes to any signed-in caller. It is now scoped to the caller; the whole-DB dump moved behind `require_admin` at `/api/admin/dump`.
+The user-scoped collector pulls each table holding the caller's data (heads, transactions, line items, templates, attachments, push subscriptions, transaction links, plus the `asset` catalog rows they reference); the full dump walks every base table in the `public` schema. Surfaced in **Settings** (CSV/Excel/SQL under Data; the complete dump under an admin-only section).
 
 ### Security
 
@@ -421,15 +418,13 @@ Install the versions of Node and Bun pinned in `.nvmrc` and `.bun-version`, then
 
 ### Standalone VM releases
 
-`scripts/deploy.sh` bundles the pinned Linux ARM64 Bun binary with each standalone release and uses it for the release smoke test. Before the first Bun deploy, use `sudo systemctl edit ledger` on the VM to update `ExecStart` in the service drop-in. The service's working directory should still be `~/ledger/current`. The Node command handles rollback to releases built before Bun.
+`scripts/deploy.sh` bundles the pinned Linux ARM64 Bun binary with each standalone release and uses it for the release smoke test. The `ledger` systemd service runs from `~/ledger/current`, and its drop-in (`sudo systemctl edit ledger`) starts the release's own Bun, falling back to Node for a release without one:
 
 ```ini
 [Service]
 ExecStart=
 ExecStart=/bin/sh -c 'if [ -x ./bun ]; then exec ./bun --no-env-file ./server.js; fi; exec "$$HOME/.local/node/bin/node" ./server.js'
 ```
-
-Run `sudo systemctl daemon-reload` before deploying the first Bun release.
 
 ### Migrating prod
 
@@ -466,14 +461,16 @@ A head left **unclassified is excluded and warned about**, never silently treate
 
 | Cache                  | Key                                              | TTL        | Invalidation                                                              |
 | ---------------------- | ------------------------------------------------ | ---------- | ------------------------------------------------------------------------- |
-| ETF / shares price     | `price:etf:{symbol}`                             | 2 days     | TTL only                                                                  |
+| ETF / shares price     | `price:etf:{symbol}`                             | 3 days     | TTL only; `"null"` sentinel for unknown symbols (1 hour)                  |
 | MF NAV                 | `price:nav:{ISIN}`                               | 2 days     | Refreshed daily by cron                                                   |
 | Historical NAV series  | `price:nav_history:{ISIN}`                       | 7 days     | TTL only; `"null"` sentinel for unknown ISINs (1 hour)                    |
-| Historical ETF series  | `price:etf_history:{symbol}:{from_date}`         | 7 days     | TTL only                                                                  |
+| Historical ETF series  | `price:etf_history2:{symbol}`                    | 2 days     | TTL only                                                                  |
 | AMFI ISIN → scheme map | `amfi:isin_to_scheme_code`                       | 30 days    | TTL only                                                                  |
 | Per-user balances      | `balances:{user_id}`                             | 5 days     | Overwritten after every transaction write                                 |
 | Timeseries version     | `timeseries_version:{user_id}`                   | Indefinite | `INCR` on every transaction write (invalidates frozen series by mismatch) |
-| Frozen chart series    | `timeseries_frozen:{user_id}:{kind}:{entity_id}` | Indefinite | Embedded version checked against `timeseries_version` on read             |
+| Frozen chart series    | `timeseries_frozen:{user_id}:{kind}:{entity_id}` | 30 days    | Deleted for the heads/assets a write touches (and their ancestors)        |
+| Cashflows version      | `cashflows_version:{user_id}`                    | Indefinite | `INCR` on every transaction write                                         |
+| Home XIRR cashflows    | `xirr_cashflows:{user_id}:{hash}`                | 5 days     | Embedded version checked against `cashflows_version` on read              |
 
 Everything lives in process memory ([`lib/cache.ts`](lib/cache.ts)), so a restart starts it cold. Settings → Admin has a **Flush cache** button that clears it.
 
@@ -494,7 +491,7 @@ In development (or on cache miss) `get_nav` also triggers an in-process `sync_na
 
 ## Integrity Checker
 
-`validate_all_txns` loads every transaction, runs each through `validate_line_items`, and returns any that violate the invariants. Wired to a button on the dashboard.
+`validate_all_txns` (admin, every user) and `validate_my_txns` (the caller's own) run each transaction through `validate_line_items` and return any that violate the invariants. Both are buttons in **Settings**.
 
 Checks performed:
 

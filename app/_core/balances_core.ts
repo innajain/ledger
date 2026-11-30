@@ -194,7 +194,7 @@ export async function closing_balance_core(user_id: string, head_id: string | st
 // returned: this exists for the income/expense list, where a lifetime total is a
 // running sum since the ledger began and the useful figure is "this year".
 //
-// Deliberately uncached. The all-time map is the hot path that earns its Redis key
+// Deliberately uncached. The all-time map is the hot path that earns its cache key
 // (every page reads it); a period cut is read on demand from one list and would
 // need its own key per window plus a second thing for every write to invalidate.
 //

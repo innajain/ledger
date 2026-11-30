@@ -14,16 +14,7 @@ const eslintConfig = defineConfig([
     },
   },
   // Override default ignores of eslint-config-next.
-  globalIgnores([
-    '.next/**',
-    'out/**',
-    'build/**',
-    'next-env.d.ts',
-    // Git worktrees checked out inside the repo (see .git/info/exclude).
-    'worktrees/**',
-    '.claude/**',
-    'generated/**',
-  ]),
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', '.claude/**', 'generated/**']),
 ])
 
 export default eslintConfig

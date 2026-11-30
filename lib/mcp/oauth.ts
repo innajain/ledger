@@ -5,15 +5,12 @@ import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { random_token, hash_token } from '@/lib/mcp/tokens'
 
-export const AUTH_CODE_TTL_MS = 5 * 60 * 1000
-export const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000
-export const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000
+const AUTH_CODE_TTL_MS = 5 * 60 * 1000
+const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000
+const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000
 
 export const SUPPORTED_SCOPES = ['ledger'] as const
 export const DEFAULT_SCOPE = 'ledger'
-
-// Re-exported so existing callers keep importing these from oauth.
-export { random_token, hash_token }
 
 export function verify_pkce(code_verifier: string, code_challenge: string): boolean {
   const computed = createHash('sha256').update(code_verifier).digest('base64url')
@@ -108,13 +105,13 @@ export async function issue_tokens(input: { client_id: string; user_id: string; 
   return { access_token, refresh_token, expires_in: Math.floor(ACCESS_TOKEN_TTL_MS / 1000), scope: input.scope }
 }
 
-export type RefreshVerdict = 'ok' | 'invalid' | 'reused'
+type RefreshVerdict = 'ok' | 'invalid' | 'reused'
 
 // A refresh token is single-use: rotation revokes it. Seeing a revoked one again
 // means two parties hold it — the client and whoever copied it — and we can't tell
 // which is which, so OAuth 2.1 (§4.3.1) says to kill every token in the grant.
 // Wrong client or expired is just invalid: nothing suggests the token leaked.
-export function classify_refresh(
+function classify_refresh(
   row: { revoked: boolean; client_id: string; refresh_expires_at: Date | null } | null,
   client_id: string,
   now: number,

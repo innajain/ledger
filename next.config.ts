@@ -1,8 +1,4 @@
 import type { NextConfig } from 'next'
-import bundleAnalyzer from '@next/bundle-analyzer'
-
-const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === 'true' })
-
 const nextConfig: NextConfig = {
   // Deploy builds (scripts/deploy.sh) ship a self-contained server with only the
   // node_modules it traces as needed. Local `pnpm build` pairs with `pnpm start`.
@@ -46,19 +42,6 @@ const nextConfig: NextConfig = {
       },
     ]
   },
-
-  async redirects() {
-    const families: [string, string][] = [
-      ['/accounts', '/heads/account'],
-      ['/allocations', '/heads/allocation'],
-      ['/income_expenses', '/heads/income_expense'],
-    ]
-    // 308s so browsers cache the legacy routes instead of re-resolving each visit.
-    return families.flatMap(([from, to]) => [
-      { source: from, destination: to, permanent: true },
-      { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },
-    ])
-  },
 }
 
-export default withBundleAnalyzer(nextConfig)
+export default nextConfig

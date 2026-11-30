@@ -13,7 +13,7 @@ import { random_token, hash_token } from '@/lib/mcp/tokens'
 
 export const UPLOAD_TOKEN_TTL_MS = 10 * 60 * 1000
 
-export type UploadGrant = {
+type UploadGrant = {
   id: string
   user_id: string
   transaction_id: string

@@ -8,7 +8,7 @@ import { get_price_lookups_for_assets } from '@/app/_utils/historical_price_fetc
 import { ist_day_window, collect_networth_events, build_networth_sparkline, type AssetBalance, type PriceAt } from '@/app/_utils/home_networth_series'
 import { HomeNetWorthSparkline, HomeNetWorthSparklineFallback } from './HomeNetWorthSparkline'
 
-export const HOME_TREND_DAYS = 90
+const HOME_TREND_DAYS = 90
 
 type Props = {
   userId: string

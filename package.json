@@ -9,7 +9,6 @@
     "start": "bun --no-env-file --bun next start",
     "lint": "eslint",
     "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
-    "analyze": "ANALYZE=true bun --no-env-file --bun next build --webpack",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "simple-git-hooks"
@@ -48,7 +47,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "^16.4.6",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^26.6.5",
     "@types/qrcode": "^1.5.6",
@@ -64,7 +62,6 @@
     "prisma": "^7.10.1",
     "simple-git-hooks": "^2.14.0",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-7": "npm:typescript@^7.0.2"
   },

@@ -2,7 +2,6 @@ import { Prisma, asset_type, accounting_head_type } from '@/generated/prisma/cli
 import { parseISO } from 'date-fns'
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz'
 import { USER_TIMEZONE } from '@/lib/config'
-import type { NormalizedTransaction } from './normalize_txn'
 import { calculate_xirr_detailed } from './xirr_calculator'
 
 export type PriceLookup = (date: Date) => number | null
@@ -27,7 +26,7 @@ export type TimeseriesFilter =
 
 // The heads a head-shaped filter covers: the subtree when one was given, else just the
 // anchor head.
-export function filter_head_ids(filter: Exclude<TimeseriesFilter, { kind: 'asset' }>): Set<string> {
+function filter_head_ids(filter: Exclude<TimeseriesFilter, { kind: 'asset' }>): Set<string> {
   if (filter.head_ids && filter.head_ids.length > 0) return new Set(filter.head_ids)
   return new Set([filter.kind === 'account' ? filter.accounting_head_id : filter.allocation_id])
 }
@@ -39,7 +38,7 @@ export function ist_date_key(date: Date): string {
 // Plain calendar-day arithmetic on yyyy-MM-dd keys. The keys are already IST calendar
 // days, so stepping them needs no timezone machinery — the old parse/convert/format
 // round trip was an identity on the calendar day and dominated the walk's cost.
-export function next_day_key(key: string): string {
+function next_day_key(key: string): string {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
 }
@@ -297,15 +296,4 @@ export function walk_events(
   }
 
   return points
-}
-
-export function compute_timeseries_points(
-  transactions: NormalizedTransaction[],
-  filter: TimeseriesFilter,
-  priceLookups: Map<string, PriceLookup>,
-  assets: AssetMeta[],
-  mode: WalkMode,
-  now: Date = new Date(),
-): ValuePoint[] {
-  return walk_events(build_events(transactions, filter), filter, priceLookups, assets, mode, now)
 }

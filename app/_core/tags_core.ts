@@ -16,7 +16,7 @@ import { audit } from '@/lib/logger'
 
 type Tx = Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>
 
-export const MAX_GROUPS_PER_TRANSACTION = 20
+const MAX_GROUPS_PER_TRANSACTION = 20
 
 const nameSchema = z.string().trim().min(1, 'Give the tag a name').max(100, 'Tag name is too long')
 
@@ -39,7 +39,7 @@ export type TagSummary = TagFlow & {
   last_datetime: Date | null
 }
 
-export type TagTransactionRow = {
+type TagTransactionRow = {
   id: string
   datetime: Date
   description: string | null
@@ -305,7 +305,7 @@ export async function delete_transaction_tag_core(user_id: string, id: string): 
  * so a transaction write can check ownership in the same $transaction it
  * inserts the memberships in.
  */
-export async function resolve_own_tag_ids(tx: Tx, user_id: string, tag_ids: string[], owned?: Set<string>): Promise<string[]> {
+async function resolve_own_tag_ids(tx: Tx, user_id: string, tag_ids: string[], owned?: Set<string>): Promise<string[]> {
   const wanted = [...new Set(tag_ids.map(g => g.trim()).filter(Boolean))]
   if (wanted.length === 0) return []
   if (wanted.length > MAX_GROUPS_PER_TRANSACTION)

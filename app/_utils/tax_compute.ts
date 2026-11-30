@@ -21,7 +21,7 @@ export type TaxInput = {
 }
 
 // One row per slab actually reached. `to: null` is the open-ended top slab.
-export type SlabRow = {
+type SlabRow = {
   from: number
   to: number | null
   rate: number

@@ -45,7 +45,7 @@ const HEAD_FORM_CONFIGS: Record<accounting_head_type, HeadFormConfig> = {
   },
 }
 
-export function headFormConfig(type: accounting_head_type): HeadFormConfig {
+function headFormConfig(type: accounting_head_type): HeadFormConfig {
   return HEAD_FORM_CONFIGS[type]
 }
 

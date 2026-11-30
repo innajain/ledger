@@ -15,7 +15,7 @@
 // openWorldHint is false throughout: every tool acts on the caller's own ledger,
 // never on an open-ended external domain like the web.
 
-export type ToolKind = 'read' | 'write' | 'destructive'
+type ToolKind = 'read' | 'write' | 'destructive'
 
 type ToolEntry = { title: string; kind: ToolKind }
 

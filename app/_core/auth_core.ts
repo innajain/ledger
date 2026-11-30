@@ -8,7 +8,7 @@ import { ActionResult, ok, err } from '@/app/_actions/_result'
 import { reportActionError } from '@/lib/action_error'
 import { audit } from '@/lib/logger'
 
-export const JWT_EXPIRY_DAYS = 7
+const JWT_EXPIRY_DAYS = 7
 export const JWT_EXPIRY_SECONDS = JWT_EXPIRY_DAYS * 24 * 60 * 60
 
 const secret_bytes = new TextEncoder().encode(env.JWT_SECRET)
@@ -43,13 +43,13 @@ export async function verify_user_password(user_id: string, password: string): P
   return bcrypt.compare(password, rec.password_hash)
 }
 
-export const UsernameSchema = z
+const UsernameSchema = z
   .string()
   .trim()
   .min(3, 'Username must be at least 3 characters')
   .max(32, 'Username must be at most 32 characters')
   .regex(/^[a-zA-Z0-9_.-]+$/, 'Username may only contain letters, numbers, dot, underscore and hyphen')
-export const StrongPasswordSchema = z.string().min(10, 'Password must be at least 10 characters').max(200, 'Password is too long')
+const StrongPasswordSchema = z.string().min(10, 'Password must be at least 10 characters').max(200, 'Password is too long')
 
 const SignUpSchema = z.object({ username: UsernameSchema, password: StrongPasswordSchema })
 const ChangePasswordSchema = z.object({ current_password: z.string().min(1, 'Current password is required'), new_password: StrongPasswordSchema })
@@ -57,7 +57,7 @@ const ChangeUsernameSchema = z.object({ new_username: UsernameSchema, password: 
 
 export const revoke_key = (uid: string) => `auth:revoke_before:${uid}`
 
-export async function revoke_sessions_before(uid: string, when_seconds: number): Promise<void> {
+async function revoke_sessions_before(uid: string, when_seconds: number): Promise<void> {
   await cache.setex(revoke_key(uid), JWT_EXPIRY_SECONDS, String(when_seconds))
 }
 

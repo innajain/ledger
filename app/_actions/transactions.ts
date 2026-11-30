@@ -29,13 +29,6 @@ export async function convert_future_transaction(id: string): Promise<ActionResu
   return convert_future_transaction_core(user_id, id)
 }
 
-export async function delete_transaction(id: string): Promise<ActionResult> {
-  const user_id = await get_current_user_id()
-  if (!user_id) return err('UNAUTHORIZED', 'unauthorized')
-  const res = await delete_transaction_core(user_id, id)
-  return res.success ? ok(undefined, res.message) : res
-}
-
 export type DeletedTransactionSnapshot = {
   datetime: string
   description: string | null

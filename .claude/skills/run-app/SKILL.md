@@ -1,6 +1,6 @@
 ---
 name: run-app
-description: Launch and drive this ledger app locally — Postgres without a Docker daemon, seeded data, production build, and a Playwright login flow for screenshots. Use when asked to run, start, or screenshot the app, or to confirm a change works in the real UI rather than only in tests.
+description: Launch and drive this ledger app locally — Postgres without a Docker daemon, seeded data, production build, and a Playwright login flow for screenshots. Use when asked to run, start, or screenshot the app, or to confirm a change works in the real UI.
 ---
 
 # Running the ledger app
@@ -48,7 +48,7 @@ EOF
 
 ```bash
 pnpm exec prisma migrate deploy
-pnpm dlx tsx scripts/seed_sample_user.ts   # user rahul / rahul1234
+bun scripts/seed_sample_user.ts   # user rahul / rahul1234
 ```
 
 ## 4. Extra fixture data

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
-export type ComboOption = {
+type ComboOption = {
   id: string
   name: string
   /** Small muted text after the name (e.g. an asset type). */

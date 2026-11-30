@@ -30,7 +30,7 @@ const USER_TABLES: { table: string; where: string }[] = [
   { table: 'transaction_link', where: 'WHERE "user_a_id" = $1 OR "user_b_id" = $1' },
 ]
 
-export const DEFAULT_EXCLUDED_COLUMNS: Record<string, Set<string>> = {
+const DEFAULT_EXCLUDED_COLUMNS: Record<string, Set<string>> = {
   user: new Set(['password_hash']),
 }
 
@@ -80,7 +80,7 @@ export type TableExport = {
   rows: unknown[][]
 }
 
-export const cell = cell_text
+const cell = cell_text
 
 async function tables_meta(tables: string[]): Promise<Map<string, { name: string; numeric: boolean }[]>> {
   const rows = await prisma.$queryRawUnsafe<{ table_name: string; column_name: string; data_type: string }[]>(
@@ -96,7 +96,7 @@ async function tables_meta(tables: string[]): Promise<Map<string, { name: string
   return by_table
 }
 
-export async function collect_user_export(user_id: string, excluded: Record<string, Set<string>> = DEFAULT_EXCLUDED_COLUMNS): Promise<TableExport[]> {
+async function collect_user_export(user_id: string, excluded: Record<string, Set<string>> = DEFAULT_EXCLUDED_COLUMNS): Promise<TableExport[]> {
   const meta_by_table = await tables_meta(USER_TABLES.map(t => t.table))
   return Promise.all(
     USER_TABLES.map(async ({ table, where }) => {

@@ -6,7 +6,7 @@
 // means no upper limit (the last band only). A band's rate applies only to the part of the
 // balance inside it: ₹10 lakh on 2.5% up to ₹3 lakh then 7% earns 2.5% on ₹3 lakh and 7%
 // on the other ₹7 lakh.
-export type RateSlab = { up_to: number | null; rate_pct: number }
+type RateSlab = { up_to: number | null; rate_pct: number }
 
 // What a year is, for the rate/year divisor. Banks differ: most state 365 flat; some use
 // the days in the year the interest falls in, and IDFC FIRST uses the financial year
@@ -35,17 +35,12 @@ export type InterestFrequency = 'monthly' | 'quarterly'
 // credits, so checking a credit needs only the dates.
 export type InterestSettings = InterestConfig & { frequency: InterestFrequency }
 
-export const FREQUENCIES: readonly InterestFrequency[] = ['quarterly', 'monthly']
+const FREQUENCIES: readonly InterestFrequency[] = ['quarterly', 'monthly']
 
 export const DAY_BASES: readonly DayBasis[] = ['fixed_365', 'calendar_year', 'financial_year']
 export const ROUNDINGS: readonly InterestRounding[] = ['nearest_rupee', 'round_up_rupee', 'paise']
 
 export const MAX_SLABS = 10
-
-// A single flat rate on every rupee — what most banks quote, and what the card starts with.
-export function flat_config(rate_pct: number): InterestConfig {
-  return { slabs: [{ up_to: null, rate_pct }], day_basis: 'fixed_365', rounding: 'nearest_rupee', round_each_day: false }
-}
 
 function is_record(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)

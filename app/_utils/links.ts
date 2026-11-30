@@ -29,7 +29,7 @@ async function reciprocal_head(tx: Tx, owner_id: string, other_user_id: string):
   })
 }
 
-export async function linked_counterparties(tx: Tx, transaction_id: string): Promise<string[]> {
+async function linked_counterparties(tx: Tx, transaction_id: string): Promise<string[]> {
   const lines = await tx.line_item.findMany({
     where: { transaction_id },
     select: { accounting_head: { select: { linked_user_id: true } } },
@@ -569,10 +569,6 @@ export async function get_inbox(user_id: string): Promise<InboxItem[]> {
       }),
   )
   return items
-}
-
-export async function inbox_count(user_id: string): Promise<number> {
-  return prisma.transaction_link.count({ where: { pending_by: user_id } })
 }
 
 export type OutboxItem = {

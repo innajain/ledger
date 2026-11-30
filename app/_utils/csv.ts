@@ -10,7 +10,7 @@ export function cell_text(v: unknown): string {
   return String(v)
 }
 
-export function csv_cell(value: CsvValue): string {
+function csv_cell(value: CsvValue): string {
   if (value === null || value === undefined) return ''
   const s = String(value)
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s

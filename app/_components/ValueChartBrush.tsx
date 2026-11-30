@@ -7,7 +7,7 @@ import { useTheme } from './ThemeProvider'
 import { chart_palette, with_alpha } from '@/app/_utils/chart_palette'
 import { usePrivacy } from './PrivacyProvider'
 
-export type ValuePoint = {
+type ValuePoint = {
   date: string
   invested: number
   current: number

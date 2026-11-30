@@ -7,7 +7,7 @@
  * floats derived from Decimal sums, so zero is an epsilon comparison, never `=== 0`.
  */
 
-export const ZERO_EPSILON = 1e-9
+const ZERO_EPSILON = 1e-9
 
 export type HierarchyNode<T> = { item: T; children: HierarchyNode<T>[] }
 

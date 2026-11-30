@@ -22,9 +22,9 @@ export type TaxCoreResult = {
 // JSON-safe shape for crossing the server→client (page) and server→tool (MCP)
 // boundary. Both consumers get the exact same rendering, so any divergence
 // between /tax and get_tax_computation is a routing bug, not a rounding one.
-export type SerializedSlabRow = { from: number; to: number | null; rate: number; taxable: number; tax: number }
+type SerializedSlabRow = { from: number; to: number | null; rate: number; taxable: number; tax: number }
 
-export type SerializedComputation = {
+type SerializedComputation = {
   [K in Exclude<keyof TaxComputation, 'slab_breakdown'>]: TaxComputation[K] extends boolean ? boolean : number
 } & { slab_breakdown: SerializedSlabRow[] }
 

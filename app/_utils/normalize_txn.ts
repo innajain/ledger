@@ -1,19 +1,6 @@
 import { Prisma } from '@/generated/prisma/client'
 import { asset_type, accounting_head_type } from '@/generated/prisma/enums'
 
-export type TransactionFull = Prisma.transactionGetPayload<{
-  include: { line_items: { include: { accounting_head: true; asset: true } } }
-}>
-
-export type NormalizedLineItem = TransactionFull['line_items'][number] & {
-  quantity: Prisma.Decimal
-  txn_value: Prisma.Decimal
-}
-
-export type NormalizedTransaction = Omit<TransactionFull, 'line_items'> & {
-  line_items: NormalizedLineItem[]
-}
-
 export type NormalizableLineItem = {
   asset: { id: string; type: asset_type; name: string }
   accounting_head: { type: accounting_head_type }
@@ -89,7 +76,7 @@ export function normalize_line_items<T extends NormalizableLineItem>(
 export type NormalizableTransaction = { line_items: NormalizableLineItem[] }
 
 /**
- * Structural rather than tied to TransactionFull, so a caller can `select` just the
+ * Structural rather than tied to a Prisma payload type, so a caller can `select` just the
  * columns it needs instead of pulling whole `accounting_head` and `asset` rows onto every
  * line item. On a busy subtree that is megabytes of duplicated columns over the wire.
  * The return type carries the caller's own fields through, so nothing downstream loses

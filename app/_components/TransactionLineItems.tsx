@@ -93,7 +93,7 @@ function toPreviewInput(item: LineItemData, accounts: Account[], assets: Asset[]
  * come first so their indices are stable, and they count towards the balance
  * even though the user cannot touch them.
  */
-export function preview_form_line_items(items: LineItemData[], lockedItems: LineItemData[], accounts: Account[], assets: Asset[]): LineItemPreview {
+function preview_form_line_items(items: LineItemData[], lockedItems: LineItemData[], accounts: Account[], assets: Asset[]): LineItemPreview {
   return preview_line_items([...lockedItems, ...items].map(it => toPreviewInput(it, accounts, assets)))
 }
 

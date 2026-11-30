@@ -81,8 +81,8 @@ function recent_periods(today: string, span: 1 | 3, count: number, include_curre
   return out
 }
 
-export const recent_quarters = (today: string, count: number, include_current = false) => recent_periods(today, 3, count, include_current)
-export const recent_months = (today: string, count: number, include_current = false) => recent_periods(today, 1, count, include_current)
+const recent_quarters = (today: string, count: number, include_current = false) => recent_periods(today, 3, count, include_current)
+const recent_months = (today: string, count: number, include_current = false) => recent_periods(today, 1, count, include_current)
 
 export function recent_interest_periods(frequency: InterestFrequency, today: string, count: number, include_current = false): InterestPeriod[] {
   return frequency === 'monthly' ? recent_months(today, count, include_current) : recent_quarters(today, count, include_current)

@@ -9,11 +9,11 @@ import { get_subtree_head_ids } from '@/app/_utils/head_tree'
 // big-ticket), so a negative figure means the overspent envelopes outweigh what is set aside —
 // not that an account is overdrawn.
 
-export const INVESTMENTS_ALLOCATION = 'Investments'
+const INVESTMENTS_ALLOCATION = 'Investments'
 
 // Allocation heads (by name, like Investments and Savings elsewhere) whose money is locked.
 // Each counts with its whole subtree.
-export const LOCKED_ALLOCATION_NAMES: readonly string[] = ['House Security Deposit']
+const LOCKED_ALLOCATION_NAMES: readonly string[] = ['House Security Deposit']
 
 type Allocation = { id: string; name: string; parent_id: string | null; total: number }
 

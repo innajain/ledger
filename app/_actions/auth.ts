@@ -231,8 +231,6 @@ const user_row_select = {
   default_asset_id: true,
 } as const
 
-export type CurrentUserRow = NonNullable<Awaited<ReturnType<typeof get_current_user_row>>>
-
 export const get_current_user_row = cache(async () => {
   const uid = await get_current_user_id()
   if (!uid) return null

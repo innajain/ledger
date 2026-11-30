@@ -31,7 +31,7 @@ export function get_origin(extra: ToolExtra): string | null {
   return typeof origin === 'string' && origin.length > 0 ? origin : null
 }
 
-export type ContentBlock = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
+type ContentBlock = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
 export type Content = { content: ContentBlock[]; isError?: boolean; structuredContent?: Record<string, unknown> }
 
 // Object results also go out as structuredContent, which clients that render or
@@ -116,8 +116,8 @@ export async function resolve_tag_refs(uid: string, refs: string[] | undefined, 
   return refs.map(r => resolve_ref(r, catalog, 'transaction tag').id)
 }
 
-export type HeadsCatalog = Awaited<ReturnType<typeof load_heads>>
-export type AssetsCatalog = Awaited<ReturnType<typeof load_assets>>
+type HeadsCatalog = Awaited<ReturnType<typeof load_heads>>
+type AssetsCatalog = Awaited<ReturnType<typeof load_assets>>
 // Per-invocation reuse of already-loaded catalogs — never cache these across requests.
 export type PreloadedCatalogs = { heads?: HeadsCatalog; assets?: AssetsCatalog }
 

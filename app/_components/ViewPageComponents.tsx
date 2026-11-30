@@ -75,22 +75,6 @@ export function InfoCard({ title, fields }: InfoCardProps) {
   )
 }
 
-interface HoldingsHeaderProps {
-  title?: string
-  count: number
-}
-
-export function HoldingsHeader({ title = 'Holdings', count }: HoldingsHeaderProps) {
-  return (
-    <div className="p-4 sm:p-6 border-b border-rule">
-      <h2 className="text-xl font-medium text-ink">{title}</h2>
-      <p className="text-sm text-ink-3 mt-1">
-        {count} line item{count !== 1 ? 's' : ''}
-      </p>
-    </div>
-  )
-}
-
 interface LineItemRowProps {
   assetName: string
   assetLink?: string

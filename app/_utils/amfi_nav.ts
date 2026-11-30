@@ -9,7 +9,7 @@
 
 export const AMFI_NAVALL_URL = 'https://portal.amfiindia.com/spages/NAVAll.txt'
 
-export type AmfiNavRow = {
+type AmfiNavRow = {
   scheme_code: string
   isin_growth: string | null
   isin_reinvestment: string | null

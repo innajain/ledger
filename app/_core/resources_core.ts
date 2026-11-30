@@ -283,7 +283,7 @@ export async function update_asset_core(
     }
 
     // Validate the merged post-update ticker BEFORE writing (mirrors create_asset_core) —
-    // the price lookups hit Redis/external APIs and must not run inside an open DB transaction.
+    // the price lookups hit the cache and external APIs and must not run inside an open DB transaction.
     const next_ticker = ticker === undefined ? existing.ticker : ticker
     if (type === 'etf' || type === 'mf' || type === 'shares') {
       if (!next_ticker || next_ticker.length === 0) throw new ActionError('VALIDATION', 'ticker is required for asset type ' + type)
