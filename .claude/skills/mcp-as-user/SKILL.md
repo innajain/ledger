@@ -22,9 +22,9 @@ that before acting as someone else; a real counterparty must act themselves.
 .claude/skills/mcp-as-user/mcp_as.sh [--local] <username> <tool> '<json args>' [<tool> '<json args>' ...]
 ```
 
-- Default is **prod**: `PROD_DATABASE_URL` + `https://ledger.shreyansh.online`. `--local` uses `DATABASE_URL` + `http://localhost:3000`; `MCP_BASE_URL` overrides the host.
+- Default is **prod**: the VM's Postgres through an SSH tunnel + `https://ledger.161-118-160-206.sslip.io`. It needs `ssh vm` to work (the same host alias `scripts/deploy.sh` uses; `DEPLOY_HOST` overrides it). `--local` uses `.env`'s `DATABASE_URL` + `http://localhost:3000`; `MCP_BASE_URL` overrides the base URL.
 - Several tool calls can be chained in one run (one token for all of them).
-- The token lives 10 minutes and the script deletes its row on exit, success or not.
+- The token lives 10 minutes. On exit, success or not, the script deletes its row and then closes the tunnel.
 
 Examples:
 
@@ -48,8 +48,7 @@ Examples:
 ## How it works / gotchas
 
 - Tokens are stored as `sha256(raw).hex` in `mcp_access_token.token_hash` (`hash_token` in `lib/mcp/tokens.ts`); `resolve_access_token` only checks hash, `revoked`, `expires_at`. `client_id` is a FK, so the script borrows the newest `mcp_oauth_client`.
+- Prod uses one SSH connection per run (a ControlMaster socket): it reads `~/secrets/ledger_db_url` on the VM — the URL `scripts/deploy.sh` migrates with — then adds a local port forward to the database host in that URL, and the local `psql` connects to `127.0.0.1:<random port>`. The VM sometimes stalls SSH handshakes, which is why there's only one.
 - `.env` can't be `source`d (URLs contain `&`) — read single keys with grep.
-- Homebrew `psql` can't verify Neon's cert without `PGSSLROOTCERT=/etc/ssl/cert.pem` (`system` isn't supported by that libpq).
 - The endpoint needs `Accept: application/json, text/event-stream` and answers in SSE (`data: {...}`); no `initialize` handshake is required for `tools/call`.
-- The pooled Neon host is fine here — only `prisma migrate` needs the unpooled one.
 - Don't try to run `app/_core/*` directly with `tsx`: those modules import `server-only`, which doesn't resolve outside Next.

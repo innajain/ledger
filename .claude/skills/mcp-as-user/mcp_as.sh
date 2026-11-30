@@ -4,8 +4,10 @@
 #
 #   mcp_as.sh [--local] <username> <tool> '<json args>' [<tool> '<json args>' ...]
 #
-# Default target is prod (PROD_DATABASE_URL + https://ledger.shreyansh.online).
-# --local uses DATABASE_URL + http://localhost:3000. Override the host with MCP_BASE_URL.
+# Default target is prod: the VM's Postgres through an SSH tunnel (the URL is read from
+# ~/secrets/ledger_db_url on the VM, the same file scripts/deploy.sh migrates with) and
+# https://ledger.161-118-160-206.sslip.io. --local uses .env's DATABASE_URL +
+# http://localhost:3000. Override the host with MCP_BASE_URL, the SSH host with DEPLOY_HOST.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -18,20 +20,44 @@ if [[ $# -lt 3 || $(( ($# - 1) % 2 )) -ne 0 ]]; then
 fi
 USERNAME=$1; shift
 
-# .env values may be quoted and contain '&', so it can't be sourced — read single keys.
-env_get() { grep -E "^$1=" .env | cut -d= -f2- | sed -E "s/^['\"]//; s/['\"]$//"; }
-if [[ $TARGET == prod ]]; then
-  DB=$(env_get PROD_DATABASE_URL)
-  BASE=${MCP_BASE_URL:-https://ledger.shreyansh.online}
-else
-  DB=$(env_get DATABASE_URL)
-  BASE=${MCP_BASE_URL:-http://localhost:3000}
-fi
-[[ -n $DB ]] || { echo "database URL for $TARGET not set in .env" >&2; exit 1; }
-
-# Homebrew libpq has no system CA store; Neon's sslmode=verify-full needs one.
-export PGSSLROOTCERT=${PGSSLROOTCERT:-/etc/ssl/cert.pem}
+DB=
+SOCK=
+ROW_ID=
+HOST=${DEPLOY_HOST:-vm}
 q() { psql "$DB" -v ON_ERROR_STOP=1 -Atc "$1"; }
+# Deletes the token row (while the tunnel is still up), then closes the tunnel.
+cleanup() {
+  if [[ -n $ROW_ID ]]; then
+    q "delete from mcp_access_token where id = '$ROW_ID'" >/dev/null && echo "(temp token deleted)" >&2 ||
+      echo "could not delete mcp_access_token row $ROW_ID — delete it by hand" >&2
+  fi
+  if [[ -n $SOCK ]]; then
+    ssh -S "$SOCK" -O exit "$HOST" 2>/dev/null || true
+    rm -f "$SOCK"
+    echo "(tunnel closed)" >&2
+  fi
+}
+trap cleanup EXIT
+
+if [[ $TARGET == prod ]]; then
+  BASE=${MCP_BASE_URL:-https://ledger.161-118-160-206.sslip.io}
+  # One SSH connection for the whole run: it reads the database URL, then carries a local
+  # port forward to the VM's Postgres, so psql runs here against 127.0.0.1:<port>.
+  SOCK=$(mktemp -u /tmp/mcp-as.XXXXXX)
+  ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -M -S "$SOCK" -fN "$HOST" ||
+    { SOCK=; echo "could not connect to $HOST" >&2; exit 1; }
+  REMOTE_DB=$(ssh -S "$SOCK" "$HOST" 'cat ~/secrets/ledger_db_url')
+  [[ -n $REMOTE_DB ]] || { echo "~/secrets/ledger_db_url is empty on $HOST" >&2; exit 1; }
+  DB_HOSTPORT=$(printf %s "$REMOTE_DB" | sed -E 's#^[a-z]+://[^@]*@##; s#/.*##')
+  PORT=$((20000 + RANDOM % 20000))
+  ssh -S "$SOCK" -O forward -L "$PORT:$DB_HOSTPORT" "$HOST" >/dev/null
+  DB=$(printf %s "$REMOTE_DB" | sed -E "s#@[^/]+/#@127.0.0.1:$PORT/#")
+else
+  # .env values may be quoted and contain '&', so it can't be sourced — read single keys.
+  DB=$(grep -E '^DATABASE_URL=' .env | cut -d= -f2- | sed -E "s/^['\"]//; s/['\"]$//")
+  BASE=${MCP_BASE_URL:-http://localhost:3000}
+  [[ -n $DB ]] || { echo "DATABASE_URL is not set in .env" >&2; exit 1; }
+fi
 
 USER_ID=$(q "select id from \"user\" where username = '${USERNAME//\'/\'\'}'")
 [[ -n $USER_ID ]] || { echo "no user '$USERNAME' in $TARGET" >&2; exit 1; }
@@ -41,10 +67,10 @@ CLIENT_ID=$(q "select client_id from mcp_oauth_client order by created_at desc l
 
 TOKEN=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
 HASH=$(printf %s "$TOKEN" | shasum -a 256 | cut -d' ' -f1) # = hash_token() in lib/mcp/tokens.ts
-ROW_ID="cli_$(openssl rand -hex 8)"
+ID_NEW="cli_$(openssl rand -hex 8)"
 q "insert into mcp_access_token (id, token_hash, client_id, user_id, scope, expires_at)
-   values ('$ROW_ID', '$HASH', '$CLIENT_ID', '$USER_ID', 'ledger', now() + interval '10 minutes')" >/dev/null
-trap 'q "delete from mcp_access_token where id = '"'"'$ROW_ID'"'"'" >/dev/null && echo "(temp token deleted)" >&2' EXIT
+   values ('$ID_NEW', '$HASH', '$CLIENT_ID', '$USER_ID', 'ledger', now() + interval '10 minutes')" >/dev/null
+ROW_ID=$ID_NEW
 echo "as $USERNAME ($USER_ID) on $BASE" >&2
 
 ID=0
