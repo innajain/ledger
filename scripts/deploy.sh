@@ -151,7 +151,9 @@ trap cleanup EXIT
 
 mkdir "$WORK/src"
 git archive "$SHA" | tar -x -C "$WORK/src"
-NODE_IMAGE="node:${NODE_VERSION}-bookworm-slim"
+# The full image, not -slim: it has OpenSSL, so the Prisma CLI can tell which schema engine to
+# fetch instead of warning and guessing.
+NODE_IMAGE="node:${NODE_VERSION}-bookworm"
 remote "systemctl show ledger --property=ExecStart --value | grep -Fq '.local/node/bin/node server.js'" ||
   die "configure the ledger systemd service for Node releases on $HOST (see README)"
 

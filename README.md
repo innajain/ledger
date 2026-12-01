@@ -418,7 +418,7 @@ Install the Node version in `.nvmrc` and enable corepack (it provides the pinned
 
 ### Standalone VM releases
 
-`scripts/deploy.sh` builds each standalone release in a `node:<version>-bookworm-slim` container whose version it reads from the VM's `~/.local/node/bin/node`, and smoke-tests it on that Node. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on it:
+`scripts/deploy.sh` builds each standalone release in a `node:<version>-bookworm` container (the full image, which has the OpenSSL the Prisma CLI looks for) whose version it reads from the VM's `~/.local/node/bin/node`, and smoke-tests it on that Node. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on it:
 
 ```ini
 [Service]
