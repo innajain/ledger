@@ -185,6 +185,12 @@ export default function ClientPage({
 
   return (
     <div className="space-y-6">
+      {/* First, so on phones the back link (not the full-width banner) shares the top row
+          with the in-page menu button. */}
+      <Link href="/transactions" className="inline-flex items-center gap-2 text-ink-2 hover:text-ink transition-colors font-medium">
+        <ChevronLeftIcon />
+        Transactions
+      </Link>
       {linkStatus && (
         <div className={`${statusBannerCls[linkStatus.severity]} flex flex-wrap items-center justify-between gap-3`}>
           <span>{linkStatus.text}</span>
@@ -205,10 +211,6 @@ export default function ClientPage({
           </div>
         </div>
       )}
-      <Link href="/transactions" className="inline-flex items-center gap-2 text-ink-2 hover:text-ink transition-colors font-medium">
-        <ChevronLeftIcon />
-        Transactions
-      </Link>
 
       {transaction.is_future && (
         <div className="rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

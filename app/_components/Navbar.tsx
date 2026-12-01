@@ -87,149 +87,134 @@ export default function Navbar({ isLoggedIn }: { isLoggedIn: boolean }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [isMenuOpen])
 
-  // Below lg the header slides away while you scroll down and comes back as soon as you
-  // scroll up (the owner doesn't want it pinned on phones); from lg up it is always pinned.
-  // Scroll moves under SCROLL_SLOP px are ignored so jitter and slow drags don't flicker it.
-  const [scrolledAway, setScrolledAway] = useState(false)
-  useEffect(() => {
-    const SCROLL_SLOP = 8
-    const HEADER_H = 64
-    let anchor = window.scrollY
-    let frame = 0
-    const onScroll = () => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const y = Math.max(0, window.scrollY)
-        if (y <= HEADER_H) {
-          setScrolledAway(false)
-          anchor = y
-          return
-        }
-        if (Math.abs(y - anchor) < SCROLL_SLOP) return
-        setScrolledAway(y > anchor)
-        anchor = y
-      })
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(frame)
-    }
-  }, [])
-  const hidden = scrolledAway && !isMenuOpen
-
   const isActive = (path: string) => (path === '/' ? pathname === '/' : pathname.startsWith(path))
 
   return (
-    <header
-      className={`sticky top-0 z-50 bg-paper transition-transform duration-200 motion-reduce:transition-none focus-within:translate-y-0 lg:translate-y-0 ${
-        hidden ? '-translate-y-full' : ''
-      }`}
-    >
-      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-        <div className="flex items-center justify-between h-16">
-          {}
-          <Link href="/" className="flex items-center space-x-2 text-ink hover:text-ink-2 transition-all shrink-0 group" onClick={closeMenu}>
-            {/* Sized to the image itself: a larger box centred it and set the logo in from the page edge. */}
-            <div className="w-6 h-6 flex items-center justify-center overflow-hidden">
-              <Image src="/logo-256.png" alt="Ledger" width={24} height={24} />
-            </div>
-            {/* Trimmed to cap height so items-center centres the capitals: Newsreader's line box
+    <>
+      {/* Phones get no bar when signed in: the hamburger below sits in the page's top-right
+          corner, level with the page title, and scrolls away with it (the owner's call). */}
+      <header className={`sticky top-0 z-50 bg-paper ${isLoggedIn ? 'hidden lg:block' : ''}`}>
+        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+          <div className="flex items-center justify-between h-16">
+            {}
+            <Link href="/" className="flex items-center space-x-2 text-ink hover:text-ink-2 transition-all shrink-0 group" onClick={closeMenu}>
+              {/* Sized to the image itself: a larger box centred it and set the logo in from the page edge. */}
+              <div className="w-6 h-6 flex items-center justify-center overflow-hidden">
+                <Image src="/logo-256.png" alt="Ledger" width={24} height={24} />
+              </div>
+              {/* Trimmed to cap height so items-center centres the capitals: Newsreader's line box
                 centres the x-height, which left the L and d riding ~2.5px above the logo. */}
-            <span className="font-serif text-[22px] font-semibold tracking-tight [text-box-edge:cap_alphabetic] [text-box-trim:trim-both]">
-              Ledger
-            </span>
-          </Link>
+              <span className="font-serif text-[22px] font-semibold tracking-tight [text-box-edge:cap_alphabetic] [text-box-trim:trim-both]">
+                Ledger
+              </span>
+            </Link>
 
-          {}
-          {isLoggedIn && (
-            <ul className="hidden lg:flex flex-nowrap gap-1 2xl:gap-2 list-none p-0 m-0 ml-auto">
-              {DESKTOP_ITEMS.map(item => (
-                <li key={item.href}>
-                  <NavLink href={item.href} label={item.label} active={isActive(item.href)} />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {}
-          {/* -mr-2.5 cancels the buttons' p-2 plus the icons' own inset, so the drawn icon (not
-              its tap target) lines up with the page's right edge. */}
-          <div className="flex items-center gap-2 shrink-0 ml-2 -mr-2.5">
+            {}
             {isLoggedIn && (
-              <Link
-                href={SETTINGS_HREF}
-                onClick={closeMenu}
-                aria-label="Settings"
-                aria-current={isActive(SETTINGS_HREF) ? 'page' : undefined}
-                className={`hidden lg:block p-2 rounded-lg transition-colors ${
-                  isActive(SETTINGS_HREF) ? 'text-ink bg-sunken' : 'text-ink-2 hover:text-ink hover:bg-sunken'
-                }`}
-              >
-                <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                  />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </Link>
-            )}
-            {isLoggedIn && (
-              <button
-                className="lg:hidden p-2 rounded-lg text-ink-2 hover:text-ink hover:bg-sunken transition-colors"
-                onClick={toggleMenu}
-                aria-label="Toggle menu"
-                aria-expanded={isMenuOpen}
-              >
-                {isMenuOpen ? (
-                  <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                ) : (
-                  <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                )}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {}
-        {isLoggedIn && isMenuOpen && (
-          <div className="lg:hidden pb-4 animate-slide-in-up">
-            <ul className="flex flex-col gap-1 list-none p-0 m-0">
-              {NAV_ITEMS.map(item =>
-                is_group(item) ? (
-                  // No disclosure on mobile — the menu is already a list, so the
-                  // group just becomes a labelled, indented section.
-                  <li key={item.label}>
-                    <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-3">{item.label}</div>
-                    <ul className="flex flex-col gap-1 list-none p-0 m-0 pl-3">
-                      {item.children.map(c => (
-                        <li key={c.href}>
-                          <NavLink href={c.href} label={c.label} active={isActive(c.href)} block onClick={closeMenu} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ) : (
+              <ul className="hidden lg:flex flex-nowrap gap-1 2xl:gap-2 list-none p-0 m-0 ml-auto">
+                {DESKTOP_ITEMS.map(item => (
                   <li key={item.href}>
-                    <NavLink href={item.href} label={item.label} active={isActive(item.href)} block onClick={closeMenu} />
+                    <NavLink href={item.href} label={item.label} active={isActive(item.href)} />
                   </li>
-                ),
+                ))}
+              </ul>
+            )}
+
+            {}
+            {/* -mr-2.5 cancels the buttons' p-2 plus the icons' own inset, so the drawn icon (not
+              its tap target) lines up with the page's right edge. */}
+            <div className="flex items-center gap-2 shrink-0 ml-2 -mr-2.5">
+              {isLoggedIn && (
+                <Link
+                  href={SETTINGS_HREF}
+                  onClick={closeMenu}
+                  aria-label="Settings"
+                  aria-current={isActive(SETTINGS_HREF) ? 'page' : undefined}
+                  className={`hidden lg:block p-2 rounded-lg transition-colors ${
+                    isActive(SETTINGS_HREF) ? 'text-ink bg-sunken' : 'text-ink-2 hover:text-ink hover:bg-sunken'
+                  }`}
+                >
+                  <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                </Link>
               )}
-              <li className="mt-2 pt-2 border-t border-rule">
-                <NavLink href={SETTINGS_HREF} label="Settings" active={isActive(SETTINGS_HREF)} block onClick={closeMenu} />
-              </li>
-            </ul>
+            </div>
           </div>
-        )}
-      </nav>
-    </header>
+        </nav>
+      </header>
+
+      {isLoggedIn && (
+        // Zero-height strip at the top of the page, as wide as <main>. The button is positioned
+        // to sit level with a page's h1 (main's pt-6 + text-3xl's 36px line), its icon on the
+        // page's right edge. The open menu is a sheet over the top of the page; the button stays
+        // above it as the close control.
+        <div className="lg:hidden relative z-50 max-w-7xl w-full mx-auto">
+          {isMenuOpen && (
+            <>
+              <div className="fixed inset-0 bg-black/40" aria-hidden="true" onClick={closeMenu} />
+              <nav aria-label="Main navigation" className="absolute inset-x-0 top-0 bg-paper border-b border-rule px-4 sm:px-6 pb-4">
+                <div className="h-[84px] flex items-center">
+                  <Link href="/" className="flex items-center space-x-2 text-ink" onClick={closeMenu}>
+                    <Image src="/logo-256.png" alt="" width={24} height={24} />
+                    <span className="font-serif text-[22px] font-semibold tracking-tight [text-box-edge:cap_alphabetic] [text-box-trim:trim-both]">
+                      Ledger
+                    </span>
+                  </Link>
+                </div>
+                <ul className="flex flex-col gap-1 list-none p-0 m-0">
+                  {NAV_ITEMS.map(item =>
+                    is_group(item) ? (
+                      // No disclosure on mobile — the menu is already a list, so the
+                      // group just becomes a labelled, indented section.
+                      <li key={item.label}>
+                        <div className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-3">{item.label}</div>
+                        <ul className="flex flex-col gap-1 list-none p-0 m-0 pl-3">
+                          {item.children.map(c => (
+                            <li key={c.href}>
+                              <NavLink href={c.href} label={c.label} active={isActive(c.href)} block onClick={closeMenu} />
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ) : (
+                      <li key={item.href}>
+                        <NavLink href={item.href} label={item.label} active={isActive(item.href)} block onClick={closeMenu} />
+                      </li>
+                    ),
+                  )}
+                  <li className="mt-2 pt-2 border-t border-rule">
+                    <NavLink href={SETTINGS_HREF} label="Settings" active={isActive(SETTINGS_HREF)} block onClick={closeMenu} />
+                  </li>
+                </ul>
+              </nav>
+            </>
+          )}
+          {/* right-1.5 / sm:right-3.5 = the page gutter minus the button's p-2 and the icon's inset. */}
+          <button
+            className="absolute top-[22px] right-1.5 sm:right-3.5 p-2 rounded-lg text-ink-2 hover:text-ink hover:bg-sunken transition-colors"
+            onClick={toggleMenu}
+            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMenuOpen}
+          >
+            {isMenuOpen ? (
+              <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+          </button>
+        </div>
+      )}
+    </>
   )
 }
