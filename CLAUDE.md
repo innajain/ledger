@@ -4,18 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A personal-finance app built on a **triple-entry bookkeeping** model (Next.js 16 App Router on Bun, React 19, Prisma 7, Postgres), run as **one process on one server**: the cache lives in process memory and attachments on local disk. `README.md` is the reference for the domain model — the null-remainder storage scheme, transaction invariants, XIRR, cache keys, cron jobs. Read it before touching transaction, balance, or pricing code. This file covers commands, conventions, and the wiring that spans files.
+A personal-finance app built on a **triple-entry bookkeeping** model (Next.js 16 App Router on Node, React 19, Prisma 7, Postgres), run as **one process on one server**: the cache lives in process memory and attachments on local disk. `README.md` is the reference for the domain model — the null-remainder storage scheme, transaction invariants, XIRR, cache keys, cron jobs. Read it before touching transaction, balance, or pricing code. This file covers commands, conventions, and the wiring that spans files.
 
 ## Commands
 
-**Bun only** — it installs packages and runs everything, on the version in `.bun-version`; nothing needs Node. Use `bun install`, `bun run <script>` and `bunx <bin>`. The scripts pass `--bun` so tools with a `node` shebang run on Bun too. Packages allowed to run install scripts are listed in `trustedDependencies`.
+Package manager is **pnpm** (pinned `pnpm@12.14.0` via `packageManager`), on the Node version in `.nvmrc`. Always `pnpm <script>` / `pnpm exec <bin>`. Packages allowed to run install scripts are listed in `pnpm-workspace.yaml`. The app ran on Bun for a while (Nov 2026) and moved back: under Bun, Turbopack's `next dev` can't load its hashed external modules (`pino-<hash>`), because Bun caches the missing `.next/dev/node_modules` before Turbopack creates it.
 
 ```bash
-bun run dev                    # next dev
-bun run build                  # prisma generate && next build
-bun run typecheck              # tsc --noEmit with TypeScript 7 (native)
-bun run lint                   # eslint
-bun run format                 # prettier --write .
+pnpm dev                       # next dev
+pnpm build                     # prisma generate && next build
+pnpm typecheck                 # tsc --noEmit with TypeScript 7 (native)
+pnpm lint                      # eslint
+pnpm format                    # prettier --write .
 ```
 
 There is no test suite and no CI. A pre-commit hook (simple-git-hooks + lint-staged) runs prettier+eslint on staged files; run typecheck, lint, `format:check` and build before deploying.
@@ -27,12 +27,12 @@ There is no test suite and no CI. A pre-commit hook (simple-git-hooks + lint-sta
 - **Cache**: `lib/cache.ts` holds the one `MemoryCache` (`lib/memory_cache.ts`) on `globalThis`, so every Next bundle sees the same keys. It speaks the slice of the Redis command set the app uses (`get`/`mget`/`set`/`setex`/`del`/`incr`/`pipeline`…). Everything in it is recomputable or short-lived, except the `auth:revoke_before:<uid>` marker, which a restart forgets until the old tokens expire. **Single-process only.** `app/_actions/auth.ts` imports it as `kv`, since React's `cache` is in scope there.
 - **Attachments** live on disk under `BLOB_FS_DIR`. **`lib/blob_store.ts` is the only place that knows where** — call sites never touch the filesystem. `lib/blob_fs.ts` rejects any path resolving outside the root. Files sit at `attachments/<user_id>/<ts>-<rand>-<name>`; the user-id prefix is the ownership check for `GET /api/files/[...pathname]`, which serves an upload before its attachment row exists. The browser uploads via `POST /api/upload`; saved attachments are served by `/api/attachments/[id]`. Rows from the previous hosting keep an https url whose path is the pathname on disk.
 - **Env**: `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET`, `BLOB_FS_DIR`, optional VAPID keys. System cron calls `/api/cron/sync-nav` (daily) and `/api/cron/cleanup-orphan-blobs` (weekly) with `Authorization: Bearer $CRON_SECRET`.
-- **Deploy: `scripts/deploy.sh [git-ref]`** (default `HEAD`; the commit must be on `origin/main`). It builds a standalone `linux/arm64` release on the Mac, ships it to `~/ledger/releases/<sha>/` on the VM with the pinned Bun binary, smoke-tests it on `:3100` (`~/bin/ledger-warmup.py --check`), then flips `~/ledger/current` and restarts the service (an unhealthy restart flips back). `--rollback` swaps `current`/`previous`; `--list` shows releases. **`MIGRATE=1`** applies new migrations through an SSH tunnel _before_ the switch, so a migration must keep the live release working.
+- **Deploy: `scripts/deploy.sh [git-ref]`** (default `HEAD`; the commit must be on `origin/main`). It builds a standalone `linux/arm64` release on the Mac, in a `node:<VM version>` container, ships it to `~/ledger/releases/<sha>/` on the VM, smoke-tests it on `:3100` (`~/bin/ledger-warmup.py --check`), then flips `~/ledger/current` and restarts the service (an unhealthy restart flips back). `--rollback` swaps `current`/`previous`; `--list` shows releases. **`MIGRATE=1`** applies new migrations through an SSH tunnel _before_ the switch, so a migration must keep the live release working.
 
 ## Prisma
 
 - Generated client is at **`generated/prisma`**, imported as `@/generated/prisma/client` / `@/generated/prisma/enums`.
-- **Never hand-write migrations** — `bunx prisma migrate dev --name <name>`.
+- **Never hand-write migrations** — `pnpm exec prisma migrate dev --name <name>`.
 - All DB names are `snake_case` (tables, columns, and by convention functions/actions too).
 - `prisma/schema.prisma` is canonical; the README's schema block is simplified.
 - Use the singleton in `lib/prisma.ts`; never construct a second `PrismaClient`.
@@ -108,4 +108,4 @@ Palette, fonts and radii live in **`app/globals.css`** — read its header befor
 
 Prettier: no semicolons, single quotes, `arrowParens: avoid`, `printWidth: 150`. `@/*` maps to the repo root.
 
-**Two TypeScripts, on purpose.** `typescript` stays on 6.x because typescript-eslint and `next build` load its JavaScript API, which TypeScript 7 no longer exports. TypeScript 7 is installed as the `typescript-7` alias and `bun run typecheck` runs it by explicit path. Collapse to one when both tools support 7.
+**Two TypeScripts, on purpose.** `typescript` stays on 6.x because typescript-eslint and `next build` load its JavaScript API, which TypeScript 7 no longer exports. TypeScript 7 is installed as the `typescript-7` alias and `pnpm typecheck` runs it by explicit path. Collapse to one when both tools support 7.

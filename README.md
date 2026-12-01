@@ -220,7 +220,7 @@ The user-scoped collector pulls each table holding the caller's data (heads, tra
 
 | Layer            | Technology                         |
 | ---------------- | ---------------------------------- |
-| **Framework**    | Next.js 16 (App Router), on Bun    |
+| **Framework**    | Next.js 16 (App Router), on Node   |
 | **Language**     | TypeScript                         |
 | **UI**           | React 19, Tailwind CSS 4           |
 | **ORM**          | Prisma 7 (`prisma-client` engine)  |
@@ -412,19 +412,19 @@ model transaction_link {
 
 ## Local Stack
 
-Install the Bun version pinned in `.bun-version`, then run `bun install --frozen-lockfile`. `bun run dev` starts the dev server; `bun run build` then `bun run start` serves the production build.
+Install the Node version in `.nvmrc` and enable corepack (it provides the pinned pnpm), then run `pnpm install --frozen-lockfile`. `pnpm dev` starts the dev server; `pnpm build` then `pnpm start` serves the production build.
 
 `docker compose up -d postgres` runs PostgreSQL 17 locally; copy `example.env` to `.env`. Nothing else needs to run: the cache lives in process memory and attachments are written under `BLOB_FS_DIR`.
 
 ### Standalone VM releases
 
-`scripts/deploy.sh` bundles the pinned Linux ARM64 Bun binary with each standalone release and uses it for the release smoke test. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on that binary:
+`scripts/deploy.sh` builds each standalone release in a `node:<version>-bookworm-slim` container whose version it reads from the VM's `~/.local/node/bin/node`, and smoke-tests it on that Node. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on it:
 
 ```ini
 [Service]
 WorkingDirectory=/home/ubuntu/ledger/current
 Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
-ExecStart=/home/ubuntu/ledger/current/bun --no-env-file server.js
+ExecStart=/home/ubuntu/.local/node/bin/node server.js
 ```
 
 ### Prisma Studio

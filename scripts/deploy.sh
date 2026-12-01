@@ -5,14 +5,16 @@
 #   scripts/deploy.sh --rollback  point the VM back at the release before the live one
 #   scripts/deploy.sh --list      show the releases on the VM
 #
-# The build runs in a linux/arm64 Bun container (the VM is arm64 too), on the Bun version
-# in .bun-version. The release contains Next's standalone output, .next/static, public/,
-# and the same Linux Bun binary used to build it, which also serves it.
+# The build runs in a linux/arm64 Node container (the VM is arm64 too), on the same Node
+# version as the VM's ~/.local/node, so the server never compiles anything and the native
+# packages that ship per platform (sharp) are the Linux ones. Next's standalone output is the
+# release: server.js plus only the node_modules it traces as needed, with .next/static and
+# public/ copied beside it.
 #
 # VM layout (one-time cutover recorded in the VM journal, 25 Nov 2026):
 #   ~/ledger/.env                 secrets, unchanged; each release links to it
 #   ~/ledger/releases/<sha>/      one per deploy; the newest three are kept
-#   ~/ledger/current, previous    symlinks; systemd selects the runtime in current
+#   ~/ledger/current, previous    symlinks; systemd runs `node server.js` in current
 #
 # Steps: refuse a commit that isn't on origin/main (ALLOW_UNPUSHED=1 overrides); refuse a
 # release that adds migrations unless MIGRATE=1, then apply them through an SSH tunnel
@@ -120,9 +122,10 @@ if [ "${ALLOW_UNPUSHED:-}" != 1 ]; then
   git merge-base --is-ancestor "$SHA" origin/main || die "$SHORT is not on origin/main — push it first, or set ALLOW_UNPUSHED=1"
 fi
 
-say "Reading the live release and public build settings from $HOST"
+say "Reading the live release, Node version and public build settings from $HOST"
 remote 'test -L ~/ledger/current' || die "$HOST has no ~/ledger/current — the release layout isn't set up there"
 LIVE=$(remote 'cat ~/ledger/current/REVISION 2>/dev/null || true')
+NODE_VERSION=$(remote '~/.local/node/bin/node -v' | sed 's/^v//') || die "$HOST has no ~/.local/node/bin/node (see README)"
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time, so the build has
 # to see the server's. They are public by definition; nothing secret leaves the VM.
 PUBLIC_ENV=$(remote "grep -E '^NEXT_PUBLIC_[A-Z0-9_]+=' ~/ledger/.env || true" | sed -E "s/^([A-Z0-9_]+)=[\"']?([^\"']*)[\"']?$/\1=\2/")
@@ -148,15 +151,11 @@ trap cleanup EXIT
 
 mkdir "$WORK/src"
 git archive "$SHA" | tar -x -C "$WORK/src"
-[ -f "$WORK/src/.bun-version" ] || die "$SHORT has no .bun-version"
-BUN_IMAGE="oven/bun:$(cat "$WORK/src/.bun-version")-slim"
-RUNTIME='./bun --no-env-file'
-remote "systemctl show ledger --property=ExecStart --value | grep -Fq 'current/bun --no-env-file'" ||
-  die "configure the ledger systemd service for Bun releases on $HOST (see README)"
-docker run --rm --platform linux/arm64 --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun >"$WORK/bun"
-chmod +x "$WORK/bun"
+NODE_IMAGE="node:${NODE_VERSION}-bookworm-slim"
+remote "systemctl show ledger --property=ExecStart --value | grep -Fq '.local/node/bin/node server.js'" ||
+  die "configure the ledger systemd service for Node releases on $HOST (see README)"
 
-say "Building $SHORT in $BUN_IMAGE (linux/arm64)"
+say "Building $SHORT in $NODE_IMAGE (linux/arm64)"
 {
   printf '%s\n' "$PUBLIC_ENV"
   echo NEXT_OUTPUT_STANDALONE=1
@@ -167,18 +166,17 @@ say "Building $SHORT in $BUN_IMAGE (linux/arm64)"
   echo JWT_SECRET=build-time-placeholder
 } >"$WORK/build.env"
 docker run --rm --platform linux/arm64 \
-  -v "$WORK/src:/app" -v ledger-deploy-bun-cache:/bun-cache -e BUN_INSTALL_CACHE_DIR=/bun-cache -w /app \
-  --env-file "$WORK/build.env" "$BUN_IMAGE" \
-  sh -euc 'bun install --frozen-lockfile >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; bun run build'
+  -v "$WORK/src:/app" -v ledger-deploy-pnpm-store:/pnpm-store -w /app \
+  --env-file "$WORK/build.env" "$NODE_IMAGE" \
+  bash -euo pipefail -c 'corepack enable >/dev/null 2>&1; pnpm config set store-dir /pnpm-store >/dev/null; pnpm install --frozen-lockfile --reporter=append-only >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; pnpm build'
 
 OUT="$WORK/src/.next/standalone"
 [ -f "$OUT/server.js" ] || die "the build produced no standalone server"
-cp "$WORK/bun" "$OUT/bun"
 cp -R "$WORK/src/.next/static" "$OUT/.next/static"
 cp -R "$WORK/src/public" "$OUT/public"
 echo "$SHA" >"$OUT/REVISION"
-# The release's own env tags MCP serverInfo and logs with the commit. Next also
-# loads the shared secrets from .env.
+# The release's own env tags MCP serverInfo and logs with the commit. Next loads
+# .env.production after .env without overriding it, and .env is the shared secrets file.
 echo "GIT_COMMIT_SHA=$SHA" >"$OUT/.env.production"
 ln -sfn ../../.env "$OUT/.env"
 # macOS tar would otherwise add AppleDouble ._* files and xattrs the server's tar warns on.
@@ -195,12 +193,12 @@ if [ "$NEW_MIGRATIONS" -gt 0 ]; then
   ssh "${SSH_OPTS[@]}" -O forward -L 15432:127.0.0.1:5432 "$HOST"
   TUNNELED=$(printf '%s' "$DB_URL" | sed -E 's#@[^/]+/#@host.docker.internal:15432/#')
   docker run --rm --platform linux/arm64 -v "$WORK/src:/app" -w /app -e DATABASE_URL="$TUNNELED" \
-    "$BUN_IMAGE" bun --bun node_modules/prisma/build/index.js migrate deploy
+    "$NODE_IMAGE" node node_modules/prisma/build/index.js migrate deploy
   ssh "${SSH_OPTS[@]}" -O cancel -L 15432:127.0.0.1:5432 "$HOST"
 fi
 
 say "Smoke test: the release on :3100, every main page as the owner"
-remote "cd ~/ledger/releases/$SHORT && (PORT=3100 HOSTNAME=127.0.0.1 NODE_ENV=production nohup $RUNTIME server.js >~/logs/ledger-smoke.log 2>&1 & echo \$! >/tmp/ledger-smoke.pid) && LEDGER_BASE=http://127.0.0.1:3100 LEDGER_APP_DIR=\$PWD ~/bin/ledger-warmup.py --check; rc=\$?; kill \$(cat /tmp/ledger-smoke.pid) 2>/dev/null; rm -f /tmp/ledger-smoke.pid; exit \$rc" ||
+remote "cd ~/ledger/releases/$SHORT && (PORT=3100 HOSTNAME=127.0.0.1 NODE_ENV=production nohup ~/.local/node/bin/node server.js >~/logs/ledger-smoke.log 2>&1 & echo \$! >/tmp/ledger-smoke.pid) && LEDGER_BASE=http://127.0.0.1:3100 LEDGER_APP_DIR=\$PWD ~/bin/ledger-warmup.py --check; rc=\$?; kill \$(cat /tmp/ledger-smoke.pid) 2>/dev/null; rm -f /tmp/ledger-smoke.pid; exit \$rc" ||
   die "smoke test failed — nothing switched; see ssh $HOST tail -50 ~/logs/ledger-smoke.log"
 
 say "Switching to $SHORT and restarting"
@@ -218,5 +216,5 @@ remote 'cd ~/ledger/releases && keep="$(basename "$(readlink ../current)") $(bas
 
 MIG_NOTE=""
 [ "$NEW_MIGRATIONS" -gt 0 ] && MIG_NOTE=" $NEW_MIGRATIONS migration(s) applied first (not undone by a rollback)."
-journal "- $(date -u +%H:%M) (Mac) Ledger deploy $SHORT via scripts/deploy.sh: $CHANGES. Built on the Mac ($BUN_IMAGE, linux/arm64, standalone), release ~/ledger/releases/$SHORT; smoke test on :3100 all 200; restart healthy.$MIG_NOTE Undo: scripts/deploy.sh --rollback (back to ${PREV#releases/})."
+journal "- $(date -u +%H:%M) (Mac) Ledger deploy $SHORT via scripts/deploy.sh: $CHANGES. Built on the Mac ($NODE_IMAGE linux/arm64, standalone), release ~/ledger/releases/$SHORT; smoke test on :3100 all 200; restart healthy.$MIG_NOTE Undo: scripts/deploy.sh --rollback (back to ${PREV#releases/})."
 say "Live: $SHORT"

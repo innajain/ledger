@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   // Deploy builds (scripts/deploy.sh) ship a self-contained server with only the
-  // node_modules it traces as needed. Local `bun run build` pairs with `bun run start`.
+  // node_modules it traces as needed. Local `pnpm build` pairs with `pnpm start`.
   output: process.env.NEXT_OUTPUT_STANDALONE === '1' ? 'standalone' : undefined,
 
   compress: true,
