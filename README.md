@@ -429,7 +429,7 @@ ExecStart=/home/ubuntu/.local/node/bin/node server.js
 
 ### Prisma Studio
 
-Prisma Studio for the production database runs on the VM at `https://studio.ledger.161-118-160-206.sslip.io`. It is reachable only from the allowed IPs (the same list as `/terminal`) and behind the owner login. Studio can read and edit every user's rows and runs any SQL posted to its `/bff` endpoint, so Caddy also rejects POSTs from any other origin. It lives in `~/studio`, with its own Prisma pinned to the repo's version, a copy of the release's Bun and a mode-600 `.env`, and runs as the `ledger-studio` service on `127.0.0.1:5555`. When the repo upgrades Prisma, bump `~/studio/package.json` to match, then run `bun install` there and restart the service.
+Prisma Studio for the production database runs on the VM at `https://studio.ledger.161-118-160-206.sslip.io`. It is reachable only from the allowed IPs (the same list as `/terminal`) and behind the owner login. Studio can read and edit every user's rows and runs any SQL posted to its `/bff` endpoint, so Caddy also rejects POSTs from any other origin. It lives in `~/studio`, with its own Prisma pinned to the repo's version (installed with npm) and a mode-600 `.env`, and runs as the `ledger-studio` service on `127.0.0.1:5555` under `~/.local/node` with `node --env-file=.env`. When the repo upgrades Prisma, bump `~/studio/package.json` to match, then run `~/.local/node/bin/npm install` there and restart the service.
 
 ### Migrating prod
 
