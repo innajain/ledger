@@ -87,10 +87,46 @@ export default function Navbar({ isLoggedIn }: { isLoggedIn: boolean }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [isMenuOpen])
 
+  // Below lg the header slides away while you scroll down and comes back as soon as you
+  // scroll up (the owner doesn't want it pinned on phones); from lg up it is always pinned.
+  // Scroll moves under SCROLL_SLOP px are ignored so jitter and slow drags don't flicker it.
+  const [scrolledAway, setScrolledAway] = useState(false)
+  useEffect(() => {
+    const SCROLL_SLOP = 8
+    const HEADER_H = 64
+    let anchor = window.scrollY
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const y = Math.max(0, window.scrollY)
+        if (y <= HEADER_H) {
+          setScrolledAway(false)
+          anchor = y
+          return
+        }
+        if (Math.abs(y - anchor) < SCROLL_SLOP) return
+        setScrolledAway(y > anchor)
+        anchor = y
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+  const hidden = scrolledAway && !isMenuOpen
+
   const isActive = (path: string) => (path === '/' ? pathname === '/' : pathname.startsWith(path))
 
   return (
-    <header className="sticky top-0 z-50 border-b bg-paper border-rule">
+    <header
+      className={`sticky top-0 z-50 bg-paper transition-transform duration-200 motion-reduce:transition-none focus-within:translate-y-0 lg:translate-y-0 ${
+        hidden ? '-translate-y-full' : ''
+      }`}
+    >
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
         <div className="flex items-center justify-between h-16">
           {}
