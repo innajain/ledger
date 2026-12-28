@@ -23,10 +23,10 @@
 # restart, and check health — an unhealthy restart flips straight back. Each deploy and
 # rollback appends its line to ~/JOURNAL.md on the VM.
 #
-# Env: DEPLOY_HOST (ssh host, default vm), ALLOW_UNPUSHED=1, MIGRATE=1.
+# Env: DEPLOY_HOST (ssh host, default vps), ALLOW_UNPUSHED=1, MIGRATE=1.
 set -euo pipefail
 
-HOST=${DEPLOY_HOST:-vm}
+HOST=${DEPLOY_HOST:-vps}
 REPO=$(git rev-parse --show-toplevel)
 cd "$REPO"
 
