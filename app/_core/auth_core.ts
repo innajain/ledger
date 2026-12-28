@@ -3,7 +3,6 @@ import { SignJWT, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { env } from '@/lib/env'
-import { cache } from '@/lib/cache'
 import { ActionResult, ok, err } from '@/app/_actions/_result'
 import { reportActionError } from '@/lib/action_error'
 import { audit } from '@/lib/logger'
@@ -55,10 +54,15 @@ const SignUpSchema = z.object({ username: UsernameSchema, password: StrongPasswo
 const ChangePasswordSchema = z.object({ current_password: z.string().min(1, 'Current password is required'), new_password: StrongPasswordSchema })
 const ChangeUsernameSchema = z.object({ new_username: UsernameSchema, password: z.string().min(1, 'Password is required') })
 
-export const revoke_key = (uid: string) => `auth:revoke_before:${uid}`
-
-async function revoke_sessions_before(uid: string, when_seconds: number): Promise<void> {
-  await cache.setex(revoke_key(uid), JWT_EXPIRY_SECONDS, String(when_seconds))
+/**
+ * Whether a login issued at `iat` (JWT seconds) has been cut off by a later password change, or its
+ * user is gone. Read from the database every time: a cached answer could outlive the change.
+ */
+export async function is_session_revoked(uid: string, iat: number | undefined): Promise<boolean> {
+  const rec = await prisma.user.findUnique({ where: { id: uid }, select: { sessions_valid_from: true } })
+  if (!rec) return true
+  if (!rec.sessions_valid_from) return false
+  return iat === undefined || iat * 1000 < rec.sessions_valid_from.getTime()
 }
 
 export async function sign_up_core(payload: { username: string; password: string }): Promise<ActionResult<{ id: string; username: string }>> {
@@ -91,16 +95,17 @@ export async function change_password_core(user_id: string, payload: { current_p
     if (!(await bcrypt.compare(current_password, userRec.password_hash))) return err('UNAUTHORIZED', 'Your current password is incorrect')
 
     const new_password_hash = await bcrypt.hash(new_password, 10)
-    // Connected MCP clients hold opaque tokens the JWT cutoff below never sees, and a
+    // Whole seconds, like a JWT's iat, so the login the caller is given right after this is not cut off too.
+    const sessions_valid_from = new Date(Math.floor(Date.now() / 1000) * 1000)
+    // Connected MCP clients hold opaque tokens the JWT cutoff never sees, and a
     // refresh token lives 90 days — so cut them off in the same write as the password,
     // or a leaked connector outlives the password change that was meant to stop it.
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user_id }, data: { password_hash: new_password_hash } }),
+      prisma.user.update({ where: { id: user_id }, data: { password_hash: new_password_hash, sessions_valid_from } }),
       prisma.mcp_access_token.updateMany({ where: { user_id, revoked: false }, data: { revoked: true } }),
       prisma.mcp_oauth_code.updateMany({ where: { user_id, used: false }, data: { used: true } }),
     ])
 
-    await revoke_sessions_before(user_id, Math.floor(Date.now() / 1000))
     audit('auth.change_password', user_id)
     return ok(undefined, 'Password changed')
   } catch (error) {

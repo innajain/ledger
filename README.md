@@ -208,7 +208,7 @@ The user-scoped collector pulls each table holding the caller's data (heads, tra
 
 - **JWT in HTTP-only cookies** — 7-day expiry, signed with `JWT_SECRET`
 - **Proxy gate** — `proxy.ts` verifies the JWT on every non-public route, redirects to `/login` on failure, injects a per-request nonce, enforces Content-Security-Policy headers, and stamps `x-user-id` on the request
-- **Session revocation** — On password change a `auth:revoke_before:<uid>` key is written to the in-memory cache (TTL = token lifetime), and any token whose `iat` pre-dates it is rejected. A restart forgets it until the old tokens expire
+- **Session revocation** — A password change sets `user.sessions_valid_from`, and any token whose `iat` pre-dates it is rejected. The check reads the database once per request
 - **Rate limiting** — Fixed-window in-memory limiter (`lib/rate_limit.ts`): login is capped at 10 attempts/min by IP and 5/5 min by username; signup at 5/hr by IP
 - **bcryptjs** — 10 rounds
 - **User isolation** — Every query scoped to `user_id`; updates use composite `where: { id, user_id }`
@@ -258,6 +258,9 @@ model user {
   username      String  @unique
   password_hash String
   is_admin      Boolean @default(false)
+
+  // Logins issued before this are rejected; set by a password change
+  sessions_valid_from DateTime?
 
   // Per-user defaults for new line items (stored as plain IDs;
   // ownership validated in the server action)

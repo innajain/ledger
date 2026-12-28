@@ -8,7 +8,6 @@ import type { user } from '@/generated/prisma/client'
 import { z } from 'zod'
 import { ActionError, ActionResult, ok, err } from './_result'
 import { rate_limit } from '@/lib/rate_limit'
-import { cache as kv } from '@/lib/cache'
 import { audit, auditRef, logger } from '@/lib/logger'
 import { reportUnexpectedError } from '@/lib/action_error'
 import {
@@ -16,7 +15,7 @@ import {
   sign_token,
   verify_token,
   JWT_EXPIRY_SECONDS,
-  revoke_key,
+  is_session_revoked,
   sign_up_core,
   change_password_core,
   change_username_core,
@@ -38,19 +37,8 @@ const AuthSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 })
 
-const is_token_revoked = cache(async (uid: string, iat: number | undefined): Promise<boolean> => {
-  if (!iat) return false
-  try {
-    const cutoff = await kv.get(revoke_key(uid))
-    return cutoff !== null && iat < Number(cutoff)
-  } catch (error) {
-    logger.warn(
-      { err: error, event: 'operation.degraded', action: 'auth.session_revocation_check', fail_open: true },
-      'session revocation check failed',
-    )
-    return false
-  }
-})
+// One read per request. A database failure throws rather than letting the login through.
+const is_token_revoked = cache(is_session_revoked)
 
 async function set_session_cookie(token: string): Promise<void> {
   const cookieStore = await cookies()

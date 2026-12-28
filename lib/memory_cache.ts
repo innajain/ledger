@@ -3,10 +3,8 @@
 // the app was written against Redis, and these are still the right primitives.
 //
 // Every key the app writes here can be recomputed (balances, price caches, the time-series version
-// counters) or is short-lived (rate-limit windows, the session revocation marker, which carries a
-// TTL equal to the token lifetime). A restart therefore only costs a cold cache, with one exception
-// worth knowing: a password change sets `auth:revoke_before:<uid>` here, and a restart forgets it
-// until the old tokens expire. Single-process only: a second instance would not share it.
+// counters) or is short-lived (rate-limit windows), so a restart only costs a cold cache. Single-process
+// only: a second instance would not share it.
 //
 // lib/cache.ts holds the app's one instance.
 

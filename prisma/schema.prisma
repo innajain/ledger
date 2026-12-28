@@ -16,6 +16,9 @@ model user {
   password_hash String
   is_admin      Boolean @default(false)
 
+  // Logins issued before this are rejected; set by a password change. Null = never changed.
+  sessions_valid_from DateTime?
+
   // Per-user defaults used when seeding new line items in the
   // transaction create/update pages. Plain ID columns (no Prisma
   // relation/FK) — ownership is validated in the server action and a
