@@ -1,4 +1,5 @@
 import { asset_type, Prisma } from '@/generated/prisma/client'
+import { AMOUNT_SCALE } from './decimal'
 import { normalize_line_items } from './normalize_txn'
 
 export function validate_line_items(
@@ -15,6 +16,16 @@ export function validate_line_items(
     }
   }>['line_items'],
 ) {
+  // The database would round these after the sums below had passed, storing lines that no longer balance.
+  for (const li of line_items) {
+    const too_fine = [li.quantity, li.txn_value].find(v => v != null && v.decimalPlaces() > AMOUNT_SCALE)
+    if (too_fine)
+      return {
+        is_valid: false,
+        message: `Amounts can have at most ${AMOUNT_SCALE} decimal places (a line item for asset ${li.asset.name} has ${too_fine.toString()})`,
+      }
+  }
+
   const assetwise_groups = new Map<
     string,
     {

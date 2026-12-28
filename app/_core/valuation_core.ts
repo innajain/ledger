@@ -9,7 +9,7 @@ import { get_subtree_head_ids } from '@/app/_utils/head_tree'
 import { normalize_line_items } from '@/app/_utils/normalize_txn'
 import { NOT_FUTURE } from '@/app/_utils/future_txn'
 import { calculate_xirr } from '@/app/_utils/xirr_calculator'
-import { cashflows_version_key } from '@/app/_utils/value_timeseries'
+import { ledger_version_key } from '@/app/_utils/value_timeseries'
 
 export type AllocationValue = { id: string; name: string; parent_id: string | null; total: number }
 export type NetWorth = { networth: number; allocations: AllocationValue[] }
@@ -102,7 +102,7 @@ export async function compute_xirr_for_accounts(user_id: string, account_ids: st
   const cacheKey = cashflow_cache_key(user_id, account_ids)
   let version = 0
   try {
-    const [versionRaw, cachedRaw] = await cache.mget(cashflows_version_key(user_id), cacheKey)
+    const [versionRaw, cachedRaw] = await cache.mget(ledger_version_key(user_id), cacheKey)
     version = versionRaw ? parseInt(versionRaw, 10) : 0
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw) as CachedCashflows

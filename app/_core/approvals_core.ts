@@ -1,5 +1,14 @@
 import { prisma } from '@/lib/prisma'
-import { build_actor_copy, other_user, my_txn_id, their_txn_id, prepare_links_for_delete, plan_keep_lines_approval } from '@/app/_utils/links'
+import {
+  build_actor_copy,
+  other_user,
+  my_txn_id,
+  their_txn_id,
+  prepare_links_for_delete,
+  plan_keep_lines_approval,
+  lock_request,
+  lock_transactions_and_links,
+} from '@/app/_utils/links'
 import { assert_no_locked_lines } from '@/app/_utils/lock_date'
 import { notify_request_rejected } from '@/app/_utils/notify_events'
 import { invalidate_balances } from '@/app/_core/balances_core'
@@ -19,8 +28,7 @@ export async function approve_request_core(
 ): Promise<ActionResult> {
   try {
     const { other_id, touched_mine, touched_theirs } = await prisma.$transaction(async tx => {
-      const link = await tx.transaction_link.findUnique({ where: { id: link_id } })
-      if (!link) throw new ActionError('NOT_FOUND', 'Request not found')
+      const link = await lock_request(tx, me, link_id)
       if (link.pending_status !== 'pending' || link.pending_by !== me)
         throw new ActionError('VALIDATION', 'This request is not awaiting your approval')
 
@@ -118,15 +126,23 @@ export async function accept_all_from_core(
         if (!acc) throw new ActionError('NOT_FOUND', 'Balancing account not found')
         if (acc.linked_user_id) throw new ActionError('VALIDATION', 'Pick one of your own accounts (not a linked one) to balance with')
 
-        const links = await tx.transaction_link.findMany({
-          where: {
-            pending_by: me,
-            pending_status: 'pending',
-            pending_kind: 'change',
-            OR: [{ user_a_id: counterparty_id }, { user_b_id: counterparty_id }],
-          },
-        })
-        const relevant = links.filter(l => other_user(l, me) === counterparty_id)
+        const find_relevant = async () => {
+          const links = await tx.transaction_link.findMany({
+            where: {
+              pending_by: me,
+              pending_status: 'pending',
+              pending_kind: 'change',
+              OR: [{ user_a_id: counterparty_id }, { user_b_id: counterparty_id }],
+            },
+          })
+          return links.filter(l => other_user(l, me) === counterparty_id)
+        }
+        // Lock what is pending now, then re-read: a request settled while we waited drops out, and
+        // one raised or given a new copy meanwhile isn't locked, so it stays in the inbox.
+        const locked = new Map((await find_relevant()).map(l => [l.id, my_txn_id(l, me)]))
+        const my_txn_ids = [...locked.values()].filter((x): x is string => !!x)
+        await lock_transactions_and_links(tx, me, my_txn_ids, [...locked.keys()])
+        const relevant = (await find_relevant()).filter(l => locked.has(l.id) && locked.get(l.id) === my_txn_id(l, me))
 
         let approved = 0
         const mine_heads = new Set<string>()
@@ -191,9 +207,7 @@ export async function accept_all_from_core(
 export async function cancel_request_core(me: string, link_id: string): Promise<ActionResult> {
   try {
     const { other_id, reverted, touched_mine, touched_theirs } = await prisma.$transaction(async tx => {
-      const link = await tx.transaction_link.findUnique({ where: { id: link_id } })
-      if (!link) throw new ActionError('NOT_FOUND', 'Request not found')
-      if (link.user_a_id !== me && link.user_b_id !== me) throw new ActionError('VALIDATION', 'This is not your request')
+      const link = await lock_request(tx, me, link_id)
       if (link.pending_status !== 'pending') throw new ActionError('VALIDATION', 'Only a pending request can be cancelled')
       if (link.pending_by === me) throw new ActionError('VALIDATION', 'This request is awaiting your approval — approve or reject it instead')
 
@@ -245,8 +259,7 @@ export async function cancel_request_core(me: string, link_id: string): Promise<
 export async function reject_request_core(me: string, link_id: string): Promise<ActionResult> {
   try {
     const { proposer_id, description } = await prisma.$transaction(async tx => {
-      const link = await tx.transaction_link.findUnique({ where: { id: link_id } })
-      if (!link) throw new ActionError('NOT_FOUND', 'Request not found')
+      const link = await lock_request(tx, me, link_id)
       if (link.pending_status !== 'pending' || link.pending_by !== me) throw new ActionError('VALIDATION', 'This request is not awaiting your action')
 
       const proposer_id = other_user(link, me)
@@ -276,8 +289,7 @@ export async function revert_request_core(
 ): Promise<ActionResult> {
   try {
     const { other_id, touched } = await prisma.$transaction(async tx => {
-      const link = await tx.transaction_link.findUnique({ where: { id: link_id } })
-      if (!link) throw new ActionError('NOT_FOUND', 'Request not found')
+      const link = await lock_request(tx, me, link_id)
       if (link.pending_status !== 'rejected' || link.pending_by !== me)
         throw new ActionError('VALIDATION', 'There is no rejected request for you to revert')
 

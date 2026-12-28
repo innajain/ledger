@@ -21,7 +21,7 @@ export { reconcile_timeseries_tail } from './value_timeseries_core'
 export type { ValuePoint, TimeseriesFilter } from './value_timeseries_core'
 
 const VERSION_KEY = (user_id: string) => `timeseries_version:${user_id}`
-const CASHFLOWS_VERSION_KEY = (user_id: string) => `cashflows_version:${user_id}`
+const LEDGER_VERSION_KEY = (user_id: string) => `ledger_version:${user_id}`
 const FROZEN_KEY = (user_id: string, kind: string, id: string) => `timeseries_frozen:${user_id}:${kind}:${id}`
 const FROZEN_TTL = 30 * 24 * 60 * 60
 
@@ -33,8 +33,17 @@ const FROZEN_TTL = 30 * 24 * 60 * 60
  */
 export type TouchedEntities = { head_ids: Iterable<string>; asset_ids: Iterable<string>; earliest_day?: string }
 
-export function cashflows_version_key(user_id: string): string {
-  return CASHFLOWS_VERSION_KEY(user_id)
+/**
+ * Counter every balance-affecting write bumps after it commits. Anything derived from the ledger that
+ * goes into the cache must have this read BEFORE its database query and compared afterwards: a write
+ * landing in between has already done its invalidation, so caching the older rows would keep them.
+ */
+export function ledger_version_key(user_id: string): string {
+  return LEDGER_VERSION_KEY(user_id)
+}
+
+export async function read_ledger_version(user_id: string): Promise<number> {
+  return Number((await cache.get(LEDGER_VERSION_KEY(user_id))) ?? 0)
 }
 
 /**
@@ -51,9 +60,9 @@ async function with_ancestors(user_id: string, head_ids: Iterable<string>): Prom
 }
 
 export async function invalidate_timeseries(user_id: string, touched?: TouchedEntities): Promise<void> {
-  // The cashflows version backs the home-page XIRR cashflow cache, which is keyed by a
-  // subtree of account heads we can't enumerate here — always bump it.
-  const ops: Promise<unknown>[] = [cache.incr(CASHFLOWS_VERSION_KEY(user_id))]
+  // Always bumped, and first: the balance and XIRR cashflow caches are versioned by it, and a
+  // series computed across this write uses it to notice (store_frozen).
+  const ops: Promise<unknown>[] = [cache.incr(LEDGER_VERSION_KEY(user_id))]
   if (touched) {
     // Scoped: DEL just the frozen series the write could have changed. A head id is
     // deleted under both kinds since we don't know its type here, and under both the
@@ -104,10 +113,20 @@ async function compute_value_timeseries_uncached(
 
 type FrozenCache = { version: number; upToDate: string; points: ValuePoint[] }
 
+// A scoped invalidation deletes only the series a write touched, so a frozen series can't carry the
+// ledger version itself — every other write would discard it. Store, then check: a write that bumped
+// the version before our set is caught here, and one that bumps it later deletes the key itself.
+async function store_frozen(user_id: string, key: string, frozen: FrozenCache, ledger_version: number): Promise<void> {
+  await cache.setex(key, FROZEN_TTL, JSON.stringify(frozen))
+  if ((await read_ledger_version(user_id)) !== ledger_version) await cache.del(key)
+}
+
+/** `ledger_version`: read_ledger_version() from before `transactions` was queried. */
 export async function compute_value_timeseries(
   transactions: TimeseriesTransaction[],
   filter: TimeseriesFilter,
   assets: { id: string; type: asset_type; ticker: string | null }[],
+  ledger_version: number,
   explicit_user_id?: string,
 ): Promise<ValuePoint[]> {
   const user_id = explicit_user_id ?? (await get_current_user_id())
@@ -137,7 +156,7 @@ export async function compute_value_timeseries(
               upToDate: allPoints[allPoints.length - 2].date,
               points: allPoints.slice(0, -1),
             }
-            await cache.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
+            await store_frozen(user_id, cacheKey, frozen, ledger_version)
           }
           return allPoints
         }
@@ -154,7 +173,7 @@ export async function compute_value_timeseries(
           points: allPoints.slice(0, -1),
         }
 
-        await cache.setex(cacheKey, FROZEN_TTL, JSON.stringify(frozen))
+        await store_frozen(user_id, cacheKey, frozen, ledger_version)
       }
     }
     return allPoints

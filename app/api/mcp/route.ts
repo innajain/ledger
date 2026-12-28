@@ -27,7 +27,7 @@ import { compute_current_value } from '@/app/_utils/compute_current_value'
 import { compute_head_value, value_balance_entry } from '@/app/_utils/head_value'
 import { compute_fifo_remaining } from '@/app/_utils/fifo'
 import { calculate_xirr } from '@/app/_utils/xirr_calculator'
-import { compute_value_timeseries, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
+import { compute_value_timeseries, read_ledger_version, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
 import { get_subtree_head_ids } from '@/app/_utils/head_tree'
 import { compute_subtree_total } from '@/app/_utils/subtree_value'
 import { normalize_txn, normalize_line_items } from '@/app/_utils/normalize_txn'
@@ -239,6 +239,7 @@ function register_tools(server: McpServer) {
     async (args, extra) => {
       const uid = get_uid(extra as ToolExtra)
       const ref = resolve_ref(args.asset, await load_assets(), 'asset')
+      const ledger_version = await read_ledger_version(uid)
       const [asset, rawTransactions, priceResp] = await Promise.all([
         prisma.asset.findUnique({ where: { id: ref.id }, include: { parent: true, children: true } }),
         prisma.transaction.findMany({
@@ -378,6 +379,7 @@ function register_tools(server: McpServer) {
           normalized_txns,
           { kind: 'asset', asset_id: asset.id },
           [{ id: asset.id, type: asset.type, ticker: asset.ticker }],
+          ledger_version,
           uid,
         )
         reconcile_timeseries_tail(series, asset_total.toNumber(), xirr)
@@ -564,6 +566,7 @@ function register_tools(server: McpServer) {
       const scoped_head_ids = args.include_subheads ? get_subtree_head_ids(head.id, all_heads) : new Set([head.id])
       const in_subtree = scoped_head_ids.size > 1
 
+      const ledger_version = await read_ledger_version(uid)
       const [rawTransactions, rollup, linked_user] = await Promise.all([
         prisma.transaction.findMany({
           where: { user_id: uid, ...NOT_FUTURE, line_items: { some: { accounting_head_id: { in: [...scoped_head_ids] } } } },
@@ -739,6 +742,7 @@ function register_tools(server: McpServer) {
             ? { kind: 'account', accounting_head_id: head.id, head_ids: series_head_ids }
             : { kind: 'allocation', allocation_id: head.id, head_ids: series_head_ids },
           uniqueAssets.map(a => ({ id: a.id, type: a.type, ticker: a.ticker })),
+          ledger_version,
           uid,
         )
         reconcile_timeseries_tail(series, total.toNumber(), xirr)

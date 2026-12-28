@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { cache } from '@/lib/cache'
 import { normalize_line_items } from '@/app/_utils/normalize_txn'
 import { NOT_FUTURE } from '@/app/_utils/future_txn'
-import { invalidate_timeseries, type TouchedEntities } from '@/app/_utils/value_timeseries'
+import { invalidate_timeseries, ledger_version_key, type TouchedEntities } from '@/app/_utils/value_timeseries'
 
 const balance_cache_key = (user_id: string) => `balances:${user_id}`
 
@@ -20,9 +20,12 @@ export async function invalidate_balances(user_id: string, touched?: TouchedEnti
 export async function compute_balances_core(user_id: string, invalidate_cache = false): Promise<BalanceMaps> {
   const cache_key = balance_cache_key(user_id)
 
-  const cached = invalidate_cache ? null : await cache.get(cache_key)
-  if (cached) {
-    const parsed = JSON.parse(cached)
+  // Read before the query below and stored with the result, so balances computed from rows a
+  // concurrent write has since replaced are never served from the cache.
+  const [version_raw, cached] = await cache.mget(ledger_version_key(user_id), cache_key)
+  const version = Number(version_raw ?? 0)
+  const parsed = cached && !invalidate_cache ? JSON.parse(cached) : null
+  if (parsed?.version === version) {
     const accountsToAssets = new Map<string, Map<string, { qty: number; txn_value: number }>>(
       parsed.accountsToAssets.map(([k, v]: [string, [string, { qty: number; txn_value: number }][]]) => [
         k,
@@ -117,6 +120,7 @@ export async function compute_balances_core(user_id: string, invalidate_cache = 
     cache_key,
     5 * 24 * 60 * 60,
     JSON.stringify({
+      version,
       accountsToAssets: Array.from(clientAccountsToAssets.entries()).map(([k, v]) => [k, Array.from(v.entries())]),
       assetsToAccounts: Array.from(clientAssetsToAccounts.entries()).map(([k, v]) => [k, Array.from(v.entries())]),
     }),

@@ -22,6 +22,42 @@ export function their_txn_id(link: transaction_link, user_id: string): string | 
   return link.user_a_id === user_id ? link.txn_b_id : link.txn_a_id
 }
 
+/**
+ * Row locks for a write that reads a transaction or its links and then acts on what it read. Without
+ * them two overlapping requests both pass the checks: a double save stores the lines twice, a double
+ * approval books a second copy. Take them before the reads they protect — under READ COMMITTED each
+ * later statement then sees whatever the request ahead of us committed.
+ *
+ * One lock order everywhere, so writers queue instead of deadlocking: my transactions by id, then
+ * links by id. A counterparty's transaction is only ever read; the shared link row is what serializes
+ * the two sides.
+ */
+export async function lock_transactions_and_links(tx: Tx, user_id: string, transaction_ids: string[], link_ids: string[] = []): Promise<void> {
+  if (transaction_ids.length > 0)
+    await tx.$queryRaw`SELECT id FROM "transaction" WHERE id = ANY(${transaction_ids}) AND user_id = ${user_id} ORDER BY id FOR NO KEY UPDATE`
+  await tx.$queryRaw`
+    SELECT id FROM transaction_link
+    WHERE id = ANY(${link_ids})
+       OR (user_a_id = ${user_id} AND txn_a_id = ANY(${transaction_ids}))
+       OR (user_b_id = ${user_id} AND txn_b_id = ANY(${transaction_ids}))
+    ORDER BY id FOR UPDATE`
+}
+
+/** Lock one of my requests, with my copy of its transaction, and return it as it stands under the lock. */
+export async function lock_request(tx: Tx, user_id: string, link_id: string): Promise<transaction_link> {
+  const where = { id: link_id, OR: [{ user_a_id: user_id }, { user_b_id: user_id }] }
+  const seen = await tx.transaction_link.findFirst({ where })
+  if (!seen) throw new ActionError('NOT_FOUND', 'Request not found')
+  const mine = my_txn_id(seen, user_id)
+  await lock_transactions_and_links(tx, user_id, mine ? [mine] : [], [link_id])
+
+  const link = await tx.transaction_link.findFirst({ where })
+  if (!link) throw new ActionError('NOT_FOUND', 'Request not found')
+  // My copy was created or removed while we waited, so the lock above is not on the right one.
+  if (my_txn_id(link, user_id) !== mine) throw new ActionError('VALIDATION', 'This request just changed — refresh and try again')
+  return link
+}
+
 async function reciprocal_head(tx: Tx, owner_id: string, other_user_id: string): Promise<{ id: string } | null> {
   return tx.accounting_head.findFirst({
     where: { user_id: owner_id, linked_user_id: other_user_id, type: 'account' },

@@ -8,7 +8,7 @@ import { assert_no_locked_lines } from '@/app/_utils/lock_date'
 import { toDecimal } from '@/app/_utils/decimal'
 import { invalidate_balances } from '@/app/_core/balances_core'
 import type { TouchedEntities } from '@/app/_utils/value_timeseries'
-import { create_links_for_transaction, sync_links_after_update, prepare_links_for_delete } from '@/app/_utils/links'
+import { create_links_for_transaction, sync_links_after_update, prepare_links_for_delete, lock_transactions_and_links } from '@/app/_utils/links'
 import { attach_transaction_tags, apply_transaction_tags, load_own_tag_ids } from '@/app/_core/tags_core'
 import { notify_request_pending } from '@/app/_utils/notify_events'
 import { audit } from '@/lib/logger'
@@ -409,6 +409,7 @@ export async function update_transaction_core(
     tag_ids = parsed.data.tag_ids
 
     const { old_lines, old_datetime, reopened, final_description, existing_is_future, will_be_future } = await prisma.$transaction(async prisma => {
+      await lock_transactions_and_links(prisma, user_id, [id])
       const existing = await prisma.transaction.findUnique({
         where: { id, user_id },
         include: {
@@ -579,6 +580,7 @@ export async function delete_transaction_core(user_id: string, id: string): Prom
     id = parsed.data.id
 
     const deleted = await prisma.$transaction(async tx => {
+      await lock_transactions_and_links(tx, user_id, [id])
       const existing = await tx.transaction.findUnique({
         where: { id, user_id },
         select: {

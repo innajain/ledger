@@ -471,11 +471,11 @@ A head left **unclassified is excluded and warned about**, never silently treate
 | Historical NAV series  | `price:nav_history:{ISIN}`                       | 7 days     | TTL only; `"null"` sentinel for unknown ISINs (1 hour)                    |
 | Historical ETF series  | `price:etf_history2:{symbol}`                    | 2 days     | TTL only                                                                  |
 | AMFI ISIN → scheme map | `amfi:isin_to_scheme_code`                       | 30 days    | TTL only                                                                  |
-| Per-user balances      | `balances:{user_id}`                             | 5 days     | Overwritten after every transaction write                                 |
+| Per-user balances      | `balances:{user_id}`                             | 5 days     | Deleted on every write; embedded version checked against `ledger_version` |
 | Timeseries version     | `timeseries_version:{user_id}`                   | Indefinite | `INCR` on every transaction write (invalidates frozen series by mismatch) |
 | Frozen chart series    | `timeseries_frozen:{user_id}:{kind}:{entity_id}` | 30 days    | Deleted for the heads/assets a write touches (and their ancestors)        |
-| Cashflows version      | `cashflows_version:{user_id}`                    | Indefinite | `INCR` on every transaction write                                         |
-| Home XIRR cashflows    | `xirr_cashflows:{user_id}:{hash}`                | 5 days     | Embedded version checked against `cashflows_version` on read              |
+| Ledger version         | `ledger_version:{user_id}`                       | Indefinite | `INCR` on every balance-affecting write                                   |
+| Home XIRR cashflows    | `xirr_cashflows:{user_id}:{hash}`                | 5 days     | Embedded version checked against `ledger_version` on read                 |
 
 Everything lives in process memory ([`lib/cache.ts`](lib/cache.ts)), so a restart starts it cold. Settings → Admin has a **Flush cache** button that clears it.
 

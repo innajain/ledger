@@ -7,7 +7,7 @@ import { get_current_user } from '@/app/_actions/auth'
 import { accounting_head_type, Prisma } from '@/generated/prisma/client'
 import { HeadDetailPage, type HeadData } from '@/app/_components/HeadDetailPage'
 import { calculate_xirr } from '@/app/_utils/xirr_calculator'
-import { compute_value_timeseries, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
+import { compute_value_timeseries, read_ledger_version, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
 import { compute_current_value } from '@/app/_utils/compute_current_value'
 import { LINE_ITEMS_PAGE } from '@/app/_utils/line_item_paging'
 import { normalize_txn } from '@/app/_utils/normalize_txn'
@@ -97,6 +97,7 @@ async function Page({ params, searchParams }: Props) {
   // The line-item pass (one transaction query, prices, totals, FIFO) is shared with the
   // "Show more" action; the future, rollup and linked-user lookups are independent, so
   // they run alongside it.
+  const ledger_version = await read_ledger_version(user.id)
   const [core, futureTransactions, rollup, linked_user] = await Promise.all([
     load_head_line_items({ user_id: user.id, head_id: head.id, is_account: isAccount, scoped_head_ids, scope }),
     prisma.transaction.findMany({
@@ -152,6 +153,7 @@ async function Page({ params, searchParams }: Props) {
         ? { kind: 'account', accounting_head_id: head.id, head_ids: subtree_head_id_list }
         : { kind: 'allocation', allocation_id: head.id, head_ids: subtree_head_id_list },
       uniqueAssets.map(a => ({ id: a.id, type: a.type, ticker: a.ticker })),
+      ledger_version,
     )
   }
 

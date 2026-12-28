@@ -8,7 +8,7 @@ import { build_asset_line_items, fetch_asset_transactions } from './asset_line_i
 import { get_more_asset_line_items } from './more_line_items'
 import { LINE_ITEMS_PAGE } from '@/app/_utils/line_item_paging'
 import { calculate_xirr } from '@/app/_utils/xirr_calculator'
-import { compute_value_timeseries, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
+import { compute_value_timeseries, read_ledger_version, reconcile_timeseries_tail } from '@/app/_utils/value_timeseries'
 import { compute_current_value } from '@/app/_utils/compute_current_value'
 import { LoggedOutNotice } from '@/app/_components/LoggedOutNotice'
 import { NotFound } from '@/app/_components/NotFound'
@@ -35,6 +35,7 @@ async function Page({ params }: Props) {
   // The price fetch depends only on the asset row, so it chains off that promise and
   // overlaps the ledger query instead of running after it.
   const assetPromise = get_asset_row(id)
+  const ledger_version = await read_ledger_version(user.id)
   const [isAdmin, asset, rawTransactions, priceResp] = await Promise.all([
     is_current_user_admin(),
     assetPromise,
@@ -133,7 +134,12 @@ async function Page({ params }: Props) {
 
   const has_priced_asset = asset.type === 'mf' || asset.type === 'etf' || asset.type === 'shares'
   const value_timeseries = has_priced_asset
-    ? await compute_value_timeseries(transactions, { kind: 'asset', asset_id: asset.id }, [{ id: asset.id, type: asset.type, ticker: asset.ticker }])
+    ? await compute_value_timeseries(
+        transactions,
+        { kind: 'asset', asset_id: asset.id },
+        [{ id: asset.id, type: asset.type, ticker: asset.ticker }],
+        ledger_version,
+      )
     : []
 
   reconcile_timeseries_tail(value_timeseries, asset_total.toNumber(), xirr_value)
