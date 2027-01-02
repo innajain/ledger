@@ -415,7 +415,7 @@ model transaction_link {
 
 ## Local Stack
 
-Install the Node version in `.nvmrc` and enable corepack (it provides the pinned pnpm), then run `pnpm install --frozen-lockfile`. `pnpm dev` starts the dev server; `pnpm build` then `pnpm start` serves the production build.
+Install the Node version in `.nvmrc` and the pnpm version in `package.json` (`npm install -g pnpm@<version>`), then run `pnpm install --frozen-lockfile`. `pnpm dev` starts the dev server; `pnpm build` then `pnpm start` serves the production build.
 
 `docker compose up -d postgres` runs PostgreSQL 17 locally; copy `example.env` to `.env`. Nothing else needs to run: the cache lives in process memory and attachments are written under `BLOB_FS_DIR`.
 

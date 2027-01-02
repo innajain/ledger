@@ -8,7 +8,7 @@ A personal-finance app built on a **triple-entry bookkeeping** model (Next.js 16
 
 ## Commands
 
-Package manager is **pnpm** (pinned `pnpm@12.14.0` via `packageManager`), on the Node version in `.nvmrc`. Always `pnpm <script>` / `pnpm exec <bin>`. Packages allowed to run install scripts are listed in `pnpm-workspace.yaml`. The app ran on Bun for a while (Nov 2026) and moved back: under Bun, Turbopack's `next dev` can't load its hashed external modules (`pino-<hash>`), because Bun caches the missing `.next/dev/node_modules` before Turbopack creates it.
+Package manager is **pnpm** (pinned `pnpm@12.31.0` via `packageManager`), on the Node version in `.nvmrc`. Always `pnpm <script>` / `pnpm exec <bin>`. Packages allowed to run install scripts are listed in `pnpm-workspace.yaml`. The app ran on Bun for a while (Nov 2026) and moved back: under Bun, Turbopack's `next dev` can't load its hashed external modules (`pino-<hash>`), because Bun caches the missing `.next/dev/node_modules` before Turbopack creates it.
 
 ```bash
 pnpm dev                       # next dev

@@ -170,7 +170,7 @@ say "Building $SHORT in $NODE_IMAGE (linux/arm64)"
 docker run --rm --platform linux/arm64 \
   -v "$WORK/src:/app" -v ledger-deploy-pnpm-store:/pnpm-store -w /app \
   --env-file "$WORK/build.env" "$NODE_IMAGE" \
-  bash -euo pipefail -c 'corepack enable >/dev/null 2>&1; pnpm config set store-dir /pnpm-store >/dev/null; pnpm install --frozen-lockfile --reporter=append-only >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; pnpm build'
+  bash -euo pipefail -c 'npm install -g --silent "$(node -p "require(\"./package.json\").packageManager")"; pnpm config set store-dir /pnpm-store >/dev/null; pnpm install --frozen-lockfile --reporter=append-only >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; exit 1; }; pnpm build'
 
 OUT="$WORK/src/.next/standalone"
 [ -f "$OUT/server.js" ] || die "the build produced no standalone server"
