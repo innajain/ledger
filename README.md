@@ -419,6 +419,10 @@ Install the Node version in `.nvmrc` and the pnpm version in `package.json` (`np
 
 `docker compose up -d postgres` runs PostgreSQL 17 locally; copy `example.env` to `.env`. Nothing else needs to run: the cache lives in process memory and attachments are written under `BLOB_FS_DIR`.
 
+### Release folders
+
+`scripts/release.sh [git-ref]` builds a commit into `~/ledger-releases/<sha>`: the app, its migrations with the tool that applies them, `bin/migrate`, `bin/start`, and a README for whoever runs the server. They need only Node and Postgres. It is built from the commit alone, so uncommitted work and `.env` files never end up in it. `scripts/deploy.sh` doesn't use it.
+
 ### Standalone VM releases
 
 `scripts/deploy.sh` builds each standalone release in a `node:<version>-bookworm` container (the full image, which has the OpenSSL the Prisma CLI looks for) whose version it reads from the VM's `~/.local/node/bin/node`, and smoke-tests it on that Node. The `ledger` systemd service (`/etc/systemd/system/ledger.service`) runs the live release on it:
