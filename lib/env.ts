@@ -1,10 +1,15 @@
 import 'server-only'
 import { z } from 'zod'
 
+// `next build` loads this file but never connects to the database or signs anything, so the
+// required values may be missing then. Everywhere else a missing one is an error.
+const isBuild = process.env.NEXT_PHASE === 'phase-production-build'
+const required = (name: string) => (isBuild ? z.string().default('') : z.string().min(1, `${name} is required`))
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+  DATABASE_URL: required('DATABASE_URL'),
+  JWT_SECRET: required('JWT_SECRET'),
   CRON_SECRET: z.string().min(1).optional(),
 
   VAPID_PUBLIC_KEY: z.string().min(1).optional(),
